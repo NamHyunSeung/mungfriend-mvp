@@ -1,0 +1,17 @@
+# Local data and demo credentials
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+demo-accounts.txt
+.env
+.env.*
+!.env.example
+
+# Generated output and dependencies
+tmp/
+node_modules/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
