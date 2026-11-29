@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: mungfriend-mvp
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: node --test
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB
+        value: /tmp/mungfriend.db
+      - key: ADMIN_KEY
+        generateValue: true

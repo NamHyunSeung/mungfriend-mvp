@@ -20,6 +20,21 @@ JavaScript, Node.js 24+, SQLite, HTML, CSS. 별도 npm 패키지 설치 없이 �
 
 ## 실행
 
+### 무료 시연 배포
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/NamHyunSeung/mungfriend-mvp)
+
+위 버튼으로 Render에 로그인한 뒤 Blueprint를 생성하면 `render.yaml`의 무료 Node.js 웹 서비스가 배포됩니다. 배포 전에 자동 테스트를 실행합니다. 실제 서비스 주소는 Render가 발급하며, 배포 성공 후 대시보드에서 확인하세요.
+
+- 무료 인스턴스는 비활성 상태에서 중지될 수 있으며 첫 접속 시 시작을 기다려야 합니다.
+- 무료 인스턴스의 SQLite 데이터는 재배포·재시작·유휴 중지 시 초기화됩니다. 시연용으로만 사용하세요. 데이터 유지가 필요하면 영구 디스크 또는 외부 DB를 별도로 준비해야 합니다.
+- 관리자 키는 Render가 자동 생성합니다. 대시보드의 Environment에서 `ADMIN_KEY` 값을 확인하고 배포 주소의 `/admin`에 입력하세요. 키를 공개 포트폴리오에 올리지 마세요.
+- 새 서비스는 빈 DB로 시작합니다. 가입 → 반려견 등록 → 관리자 승인부터 진행하세요.
+
+공식 안내: [무료 서비스 제한](https://render.com/docs/free), [배포 버튼](https://render.com/docs/deploy-to-render).
+
+### 로컬 실행
+
 저장소를 복제한 폴더에서 Node.js 24 이상으로 `npm start` 실행 후 http://localhost:3000 접속.
 관리자는 `ADMIN_KEY` 환경변수를 지정하고 `/admin`에서 해당 키로 접속한다.
 `node demo.mjs`는 기존 **demo.db만 초기화**하고 예제 계정·일정을 만들어 3002번 포트에서 실행한다. 실제 mvp.db는 사용하지 않는다.
