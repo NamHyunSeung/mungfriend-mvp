@@ -82,7 +82,7 @@ test('§10-4 미설정 사용자: 홈은 열리고 신청·일정은 SETUP_INCOM
   assert.equal(code(() => x.s.home(n)), 'NO_ERROR');
   assert.equal(code(() => x.s.apply(n, x.lst)), 'SETUP_INCOMPLETE');
   assert.equal(code(() => x.s.proposeBooking(n, x.rel, 'first', t + H, t + 2 * H, '광장')), 'SETUP_INCOMPLETE');
-  assert.match(HTML, /SETUP_INCOMPLETE:'[^']*기본 설정[^']*'/);
+  assert.match(HTML, /SETUP_INCOMPLETE:'[^']*기본 (설정|프로필)[^']*'/);
   const { server, s } = httpSrv();
   try {
     const o = s.signup('owner'); qualify(s, o, 'owner');

@@ -1,0 +1,392 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>멍친구 · 기존 계정 관리</title>
+<link rel=preconnect href=https://fonts.googleapis.com><link rel=preconnect href=https://fonts.gstatic.com crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel=stylesheet>
+<style>
+:root{--paper:#F4F7F2;--ink:#1E2B24;--pine:#2F6B4F;--tag:#FFD23F;--line:#CFDAD2;--mute:#5F6F66;--alert:#C8402F}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 'IBM Plex Sans KR',system-ui,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px 16px 96px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:4px 0 10px;border-bottom:2px solid var(--ink)}
+.brand{font:28px 'Jua',sans-serif;color:var(--pine)}
+h2{font:21px 'Jua',sans-serif;margin:24px 0 2px}
+.row{padding:12px 0;border-bottom:1px dashed var(--line)}
+.sub{color:var(--mute);font-size:13px}
+.badge{display:inline-block;font:12px 'IBM Plex Sans KR',sans-serif;padding:1px 8px;border:1px solid var(--line);border-radius:99px;color:var(--mute);margin-left:6px;white-space:nowrap;vertical-align:middle}
+.badge.go{border-color:var(--pine);color:var(--pine)}.badge.bad{border-color:var(--alert);color:var(--alert)}
+button{font:inherit;font-size:14px;padding:8px 14px;margin:8px 6px 0 0;border:1.5px solid var(--pine);border-radius:8px;background:var(--pine);color:#fff;cursor:pointer;min-height:40px}
+button.ghost{background:transparent;color:var(--pine)}
+button.danger{background:transparent;color:var(--alert);border-color:var(--alert)}
+button:disabled{opacity:.5}
+input,select{font:inherit;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);margin:6px 6px 0 0;min-height:40px;max-width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--pine);outline-offset:1px}
+label{display:block;font-size:13px;color:var(--mute);margin-top:8px}label input{display:block;width:100%}
+label.check{display:flex;align-items:center;gap:8px;color:var(--ink)}label.check input{display:inline-block;width:auto;min-height:auto;margin:0}
+.todo{position:relative;background:var(--tag);padding:14px 16px 16px 40px;margin:16px 0;border-radius:4px 12px 12px 4px}
+.todo::before{content:'';position:absolute;left:14px;top:19px;width:12px;height:12px;border-radius:50%;background:var(--paper);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.todo b{display:block;font:14px 'Jua',sans-serif}.todo p{margin:2px 0 0;font-weight:600}
+.todo input{background:#fff;border-color:var(--ink)}.todo label{color:var(--ink)}
+.lock{font-size:13px;color:var(--mute);border-left:3px solid var(--pine);padding:4px 10px;margin:12px 0}
+.filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0}.filters input{flex:1 1 140px}
+.note{background:#fff;border-left:3px solid var(--tag);padding:8px 10px;margin-top:10px;border-radius:4px}
+.warn{color:var(--alert)}.read{color:var(--mute)}.unread{font-weight:600}
+details{margin-top:8px}summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;background:var(--paper);border-top:2px solid var(--ink)}
+nav:empty{display:none}
+nav button{flex:1;max-width:96px;margin:0;border:0;border-radius:0;background:none;color:var(--mute);padding:14px 0}
+nav button.on{color:var(--ink);font-weight:600;box-shadow:inset 0 3px var(--pine)}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast:empty{display:none}#toast.show{opacity:1}#toast.bad{background:var(--alert)}
+/* 산책 노트: 열린 여백, 파란 길, 관계의 진행 단계 */
+:root{--paper:#F3F7FC;--ink:#172F4C;--pine:#245EE8;--tag:#DFEBFF;--line:#DCE5F1;--mute:#536981;--alert:#B63844}
+body{font-family:'IBM Plex Sans KR',sans-serif;background:var(--paper);word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:760px;padding:28px 28px 120px}
+header{align-items:center;border:0;padding:0 0 28px;gap:20px}
+.brand{font:700 27px 'IBM Plex Sans KR',sans-serif;letter-spacing:-1.5px;color:var(--ink)}
+.brand::before{content:'●';font-size:18px;color:var(--pine);margin-right:9px}
+h2{font:600 23px/1.4 'IBM Plex Sans KR',sans-serif;letter-spacing:-.8px;margin:32px 0 14px}
+.row{padding:22px 0;border-bottom:1px solid var(--line)}
+.row b{font-size:18px;letter-spacing:-.4px}.sub{line-height:1.8}
+button{border:0;border-radius:12px;min-height:46px;padding:11px 18px;font-weight:600}
+button.ghost{background:#E6EDF7;color:var(--ink)}button.danger{background:#FBECEF}
+input,select,textarea{font:inherit;padding:12px 14px;border:1px solid #C6D4E5;border-radius:10px;background:#fff;color:var(--ink);min-height:46px;max-width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pine);outline-offset:2px}
+textarea{display:block;width:100%;min-height:110px;resize:vertical}label{margin-top:14px}label input{margin-top:6px}
+.todo{background:#E0EAFF;padding:24px;border-radius:18px;margin:24px 0}.todo::before{display:none}.todo b{font:500 13px 'IBM Plex Sans KR',sans-serif}.todo p{font-size:18px;line-height:1.6;margin:8px 0}
+.lock{border:0;padding:12px 0;font-size:12px}.note{border:0;background:#E8EFF9;border-radius:12px;padding:16px}
+.hero{position:relative;padding:32px 0 20px;overflow:hidden}.hero h1{font-size:clamp(30px,5vw,44px);line-height:1.3;letter-spacing:-1.8px;margin:0 0 16px;max-width:560px;white-space:pre-line}.hero p{color:var(--mute);max-width:460px;line-height:1.8}.hero .route{display:flex;gap:8px;flex-wrap:wrap;margin-top:24px}.route span{font-size:12px;padding:8px 12px;border:1px solid #C3D4EE;border-radius:24px}.route .current{background:var(--pine);color:white;border-color:var(--pine)}
+.overview{display:flex;gap:28px;padding:20px 0;border-block:1px solid var(--line);margin:12px 0}.overview strong{display:block;font-size:26px}.overview span{font-size:12px;color:var(--mute)}
+.badge{background:#E9EFF7;border:0;padding:4px 10px}.badge.go{background:#DDEAFF;color:#164BC5}.badge.bad{background:#FBECEF;color:var(--alert)}
+nav{left:50%;transform:translateX(-50%);width:min(100%,760px);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;background:#fff;padding:8px 12px max(8px,env(safe-area-inset-bottom))}
+nav button{max-width:none;padding:12px 0;font-size:13px}nav button.on{box-shadow:none;background:#E7EFFF;border-radius:12px;color:var(--pine)}
+#toast{bottom:92px}.filters{gap:6px}
+@media(max-width:480px){main{padding:20px 20px 110px}header{padding-bottom:10px}#me{font-size:11px}.hero{padding-top:24px}.overview{gap:22px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+/* 메뉴·알림은 콘텐츠 밖에 배치해 스크롤 중에도 입력칸을 덮지 않는다. */
+html{height:100%}
+body{height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto auto;overflow:hidden}
+main{width:100%;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:32px;scroll-padding:24px}
+header{flex-wrap:wrap;align-items:flex-start;gap:8px 20px}
+.brand{flex-shrink:0}#me{max-width:100%;line-height:1.8}
+#v{min-width:0}#v>*{max-width:100%}
+.row{display:flow-root;clear:both}.row>div:first-child{line-height:2}.row .sub{margin-top:6px}
+.badge{max-width:100%;white-space:normal;line-height:1.6;margin:4px 0 4px 6px;vertical-align:middle}
+input,select,textarea{min-width:0;margin:6px 0 0;width:100%;display:block}
+label{clear:both;line-height:1.7}label.check{align-items:flex-start;gap:10px}
+label.check input{flex:0 0 18px;width:18px;height:18px;min-height:18px;margin:4px 0 0}
+#v button{margin:12px 10px 0 0;line-height:1.6;max-width:100%;white-space:normal;vertical-align:top}
+.filters{gap:12px;align-items:flex-end}.filters input{flex:1 1 180px;width:0;margin:0}.filters button{margin:0!important}
+.route{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.route span{line-height:1.7}
+.overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.overview>div{min-width:0}
+nav{position:static;transform:none;width:min(100%,760px);margin:0 auto;z-index:1;gap:4px;flex-shrink:0}
+nav button{min-width:0;min-height:48px;line-height:1.5;flex:1 1 0;overflow-wrap:anywhere}
+#toast{display:none;position:static;transform:none;width:fit-content;max-width:calc(100% - 32px);margin:8px auto;opacity:1;transition:none}
+#toast.show{display:block}
+@media(max-width:480px){main{padding:20px 20px 28px}#v button{display:block;width:100%;margin:12px 0 0}.filters{display:grid;grid-template-columns:minmax(0,1fr)}.filters input{width:100%}.overview{gap:12px}.todo{padding:20px}.hero h1{font-size:30px;letter-spacing:-1.2px}.row>div:first-child>b{display:block}.badge{margin-left:0;margin-right:6px}}
+</style>
+<main><header><span class=brand>멍친구</span><span id=me class=sub></span></header><div id=v></div></main>
+<div id=toast role=status aria-live=polite></div><nav id=nav></nav>
+<script>
+const $=id=>document.getElementById(id),isAdmin=location.pathname=='/admin';
+let tok=localStorage.token||'',uid=tok?(+localStorage.uid||0):0,adm=isAdmin?(sessionStorage.adm||''):'',tab='',rf=null,rt='',rc='',seq=0,tt,fresh=null,issued=null;
+// 시연용 계정 전환: 이 브라우저에서 들어왔던 계정 기억 (본인 기기 전용)
+const accts=()=>{try{return JSON.parse(localStorage.accts||'[]')}catch{return[]}};
+const saveAcct=a=>localStorage.accts=JSON.stringify([a,...accts().filter(x=>x.id!=a.id)].slice(0,8));
+const dropAcct=id=>localStorage.accts=JSON.stringify(accts().filter(x=>x.id!=id));
+const signOut=()=>{uid=0;tok='';rf=null;fresh=null;localStorage.removeItem('uid');localStorage.removeItem('token')};
+
+// 상태코드 → 한국어
+const L={meet_pending:'첫 만남 전',confirmation_pending:'첫 만남 후 확인',active_accompanied:'동행 산책 중',paused_incident:'신고로 일시정지',ended:'종료됨',blocked:'차단됨',
+  review_pending:'심사 중',listed:'승인됨',rejected:'거절됨',open:'모집 중',paused:'일시중지',closed:'종료됨',
+  submitted:'답변 대기',approved:'승인됨',withdrawn:'철회함',expired:'만료됨',
+  proposed:'제안됨',accepted:'확정',ongoing:'산책 중',completion_pending:'완료 확인 대기',completed:'완료',cancelled:'취소됨',disputed:'분쟁 검토 중',no_show_reported:'노쇼 신고됨',incident:'신고로 중단',
+  received:'접수됨',triage:'긴급 검토 중',resolved:'문제없음 처리',restricted_action:'제한 조치',active:'활성',suspended:'정지',
+  first:'첫 만남',regular:'정기 산책',urgent:'긴급',standard:'일반',owner:'보호자',walker:'산책 친구',clear:'문제없음',restrict:'제한 조치'};
+// 에러코드 → 고치는 법
+const E={BAD_NAME:'이름을 1~20자로 적어주세요',BAD_ROLE:'역할을 다시 골라주세요',NO_USER:'그 번호의 계정이 없어요. 번호를 확인해주세요',
+  BAD_INFO:'필수 정보를 빠짐없이 입력해주세요',BAD_LISTING:'가능 시간과 참여 조건을 적어주세요',BAD_CAPACITY:'모집 정원은 1~10명으로 적어주세요',BAD_PLACE:'첫 만남 공개 장소를 적어주세요',REASON_REQUIRED:'결정 사유를 적어주세요 (기록에 남아요)',
+  ACCOUNT_SUSPENDED:'계정이 정지되어 할 수 없어요. 운영자 확인을 기다려주세요',SETUP_INCOMPLETE:'홈에서 기본 설정을 먼저 마쳐주세요',
+  NOT_OWNER:'보호자만 강아지를 등록할 수 있어요',NOT_WALKER:'산책 친구만 신청할 수 있어요',NO_DOG:'강아지를 찾을 수 없어요',NOT_PARTY:'내 항목이 아니에요',
+  BAD_STATE:'이미 처리됐거나 지금은 할 수 없는 상태예요',NO_LISTING:'공고를 찾을 수 없어요',DOG_NOT_LISTED:'심사 승인된 강아지만 공고를 올릴 수 있어요',
+  DUPLICATE:'이미 진행 중인 공고·신청이 있어요',NO_REGION:'MY에서 활동 지역을 먼저 저장해주세요',LISTING_CLOSED:'모집이 끝난 공고예요',BLOCKED:'차단된 상대와는 진행할 수 없어요',
+  NO_APP:'신청을 찾을 수 없어요',SOLO_LOCKED:'단독 산책은 제공하지 않아요',BAD_KIND:'일정 종류가 올바르지 않아요',COUNTERPART_INACTIVE:'상대 계정이 지금 활동할 수 없어요',
+  REL_STATE:'지금 관계 단계에서는 할 수 없어요',BAD_TIME:'지금 이후의 시간으로 골라주세요',CONFLICT:'그 시간에 이미 다른 일정이 있어요. 다른 시간을 골라주세요',
+  NO_BOOKING:'일정을 찾을 수 없어요',SELF_ACCEPT:'내가 낸 제안은 상대가 수락해야 해요',RESCHED_PENDING:'이미 응답을 기다리는 변경 제안이 있어요',NO_RESCHED:'변경 제안을 찾을 수 없어요',
+  NO_REL:'관계를 찾을 수 없어요',BAD_TARGET:'자기 자신은 차단할 수 없어요',BAD_URGENCY:'신고 종류를 골라주세요',NO_REPORT:'신고를 찾을 수 없어요',ACTIVE_BOOKING:'진행 중이거나 완료 확인 중인 산책을 먼저 마쳐주세요',
+  AUTH_REQUIRED:'다시 로그인해주세요',AUTH_INVALID:'번호 또는 접근 코드가 올바르지 않아요',
+  NOT_ADMIN:'운영자 키가 맞지 않아요',INTERNAL:'서버 오류예요. 잠시 후 다시 시도해주세요'};
+const LOCK='처음 1~2회는 함께 걸어요. 양측이 동의하면 단독 산책으로 이어집니다.';
+const SAFE='위급하면 112·119 또는 가까운 동물병원에 먼저 연락하세요. 관계 탭에서 사고를 신고하고 일정 탭에서 미도착을 접수할 수 있어요. 이 MVP는 시연용 인증을 사용하며 보험·결제와 실시간 구조는 제공하지 않아요.';
+const LIVE=['proposed','accepted','ongoing','completion_pending','disputed','no_show_reported'];
+Object.assign(L,{active_accompanied:'적응 동행 중',active_solo:'단독 산책 가능',regular:'추가 동행',solo:'단독 산책'});
+Object.assign(E,{SOLO_LOCKED:'동행을 마치고 양측이 단독 산책에 동의해야 해요',HANDOFF_REQUIRED:'양측 인계 확인 후 산책 친구가 시작할 수 있어요',REPORT_REQUIRED:'산책 내용과 특이사항을 적어주세요'});
+
+// DOM: 텍스트 노드만 (innerHTML 안 씀)
+const el=(tag,props,...kids)=>{const e=document.createElement(tag);
+  for(const[k,v] of Object.entries(props||{})){if(v==null)continue;if(k=='class')e.className=v;else if(k.includes('-'))e.setAttribute(k,v);else e[k]=v}
+  for(const c of kids.flat(9))if(c!=null&&c!==false)e.append(c);return e};
+const h2=(...k)=>el('h2',{},...k), row=(...k)=>el('div',{class:'row'},...k), sub=t=>el('div',{class:'sub'},t);
+const badge=(s,k)=>el('span',{class:'badge '+(k||'')},L[s]||s);
+const nameOf=(n,id)=>n||'#'+id;
+const fmt=ms=>new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'});
+const span=(s,e)=>fmt(s)+' ~ '+new Date(e).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
+const loc=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*6e4).toISOString().slice(0,16);
+const tr=m=>m.replace(/\b[a-z_]+\b/g,w=>L[w]||w); // 알림 속 상태코드 번역
+const why=e=>E[e?.code]||e?.msg||'연결에 문제가 있어요. 다시 시도해주세요';
+const toast=(msg,bad)=>{const t=$('toast');t.textContent=msg;t.className='show'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',3500)};
+
+const api=async(m,...args)=>{const headers={'content-type':'application/json'};if(tok)headers.authorization='Bearer '+tok;if(isAdmin&&adm)headers['x-admin']=adm;
+  const r=await fetch('/api/'+m,{method:'POST',headers,body:JSON.stringify({args})});
+  const j=await r.json();if(j.code)throw j;return j.ok};
+// 버튼: 확인창 → 실행 → 성공/실패 토스트 → 다시 그리기
+const act=(label,fn,o={})=>el('button',{class:o.cls,onclick:async ev=>{
+  if(o.confirm&&!confirm(o.confirm))return;ev.target.disabled=true;
+  try{const r=await fn();toast((typeof o.ok=='function'?o.ok(r):o.ok)||'완료했어요')}catch(e){toast(why(e),true)}
+  await render()}},label);
+const goTab=t=>el('button',{onclick:()=>{tab=t;document.querySelector('main').scrollTo(0,0);render()}},t+' 탭으로');
+// 동행 시간 고르기: 시작 + 길이
+function when(label,send,needsPlace=false){
+  const t0=new Date(Date.now()+864e5);t0.setHours(10,0,0,0);
+  const s=el('input',{type:'datetime-local',value:loc(+t0),min:loc(Date.now())});
+  const n=el('select',{'aria-label':'산책 길이'},[30,60,90].map(m=>el('option',{value:m,selected:m==60},m+'분')));
+  const place=needsPlace?el('input',{placeholder:'공개된 첫 만남 장소 (예: 구청 앞 광장)',maxLength:200}):null;
+  return el('div',{},el('label',{},label,s),place&&el('label',{},'만나는 공개 장소 / 인계 장소',place),el('label',{},'산책 길이',n),act('제안 보내기',()=>{const a=Date.parse(s.value);return send(a,a+n.value*6e4,place?.value.trim()||null)},{ok:'제안을 보냈어요. 상대가 수락하면 확정돼요'}));
+}
+const admBox=()=>{const k=el('input',{type:'password',placeholder:'환경변수 ADMIN_KEY',value:adm});
+  return el('details',{open:!adm},el('summary',{},'운영자 키'),k,el('button',{class:'ghost',onclick:()=>{adm=k.value.trim();sessionStorage.adm=adm;render();if(!adm)toast('운영자 키를 지웠어요')}},'저장'))};
+
+async function render(){
+  const n=++seq,T=isAdmin?['운영']:(uid?['홈','매칭','관계','일정','MY']:['시작']);
+  if(!T.includes(tab))tab=T[0];
+   $('nav').replaceChildren(...(T.length>1?T.map(t=>el('button',{class:t==tab?'on':'',onclick:()=>{tab=t;document.querySelector('main').scrollTo(0,0);render()}},t)):[]));
+  let out;
+  try{
+    if(isAdmin)out=await adminView();
+    else if(tab=='시작'){$('me').textContent='';out=await loginView()}
+    else{const h=await api('home'),me=h.user;saveAcct({id:me.id,token:tok,name:me.name,role:me.role});
+      $('me').textContent=`${nameOf(me.name,me.id)} · ${L[me.role]} #${me.id}`;
+      out=await V[tab]({h,me,owner:me.role=='owner',side:me.role,rel:Object.fromEntries(h.rels.map(r=>[r.id,r]))})}
+  }catch(e){
+    if(['NO_USER','AUTH_REQUIRED','AUTH_INVALID'].includes(e.code)){dropAcct(uid);signOut();tab='시작';toast(why(e),true);return render()}
+    out=[el('p',{class:'warn'},why(e)),el('button',{onclick:render},'다시 시도')];
+  }
+  if(n==seq)$('v').replaceChildren(...[out].flat(9).filter(x=>x!=null&&x!==false));
+}
+
+let pf={};
+async function loginView(){
+  const nm=el('input',{placeholder:'이름 또는 별명 (20자 이내)',maxLength:20});
+  const no=el('input',{type:'number',placeholder:'예: 3',min:1,inputMode:'numeric'}),code=el('input',{type:'password',placeholder:'가입 때 받은 접근 코드'});
+  const pub=await api('publicListings',pf.rg||null,pf.at||null);
+  const frg=el('input',{placeholder:'지역 (정확히 일치)',value:pf.rg||'','aria-label':'지역 필터'}),fat=el('input',{placeholder:'시간 (예: 저녁)',value:pf.at||'','aria-label':'시간 필터'});
+  const start=role=>act(L[role]+'로 시작',async()=>{const r=await api('signup',role,nm.value);uid=r.id;tok=r.token;fresh={id:r.id,code:r.accessCode};localStorage.uid=uid;localStorage.token=tok;tab='홈';return r},{ok:r=>`가입 완료! 내 번호는 #${r.id}`});
+  const rec=accts();
+  return [rec.length?[h2('최근 계정'),sub('이 브라우저에서 들어왔던 계정이에요. 누르면 바로 전환돼요.'),
+      rec.map(a=>act(`${nameOf(a.name,a.id)} · ${L[a.role]} #${a.id}`,()=>{uid=a.id;tok=a.token;localStorage.uid=uid;localStorage.token=tok;tab='홈'},{cls:'ghost',ok:`${nameOf(a.name,a.id)} 계정으로 전환했어요`}))]:null,
+    el('section',{class:'hero'},el('h1',{},'함께 익숙해지고,\n안심하고 맡기는 산책.'),el('p',{},'우리 강아지를 아는 동네 산책 친구. 처음에는 함께 걷고, 준비가 되면 믿고 맡겨보세요.'),el('div',{class:'route'},...['친구 찾기','1~2회 동행','단독 산책'].map((t,i)=>el('span',{class:i===2?'current':''},t)))),
+    el('div',{class:'note'},'이 접근 코드는 시연용 로그인 수단이며 실제 본인확인·성인인증이 아니에요. 가입 후 개인정보 동의와 안전교육 확인을 마쳐야 매칭을 쓸 수 있어요.'),
+    el('label',{},'이름',nm),start('owner'),start('walker'),el('div',{class:'lock'},LOCK),
+    h2('공개 모집 둘러보기'),sub('장소·연락처는 신청이 수락된 뒤에만 보여요.'),el('div',{class:'filters'},frg,fat,el('button',{class:'ghost',onclick:()=>{pf={rg:frg.value.trim(),at:fat.value.trim()};render()}},'필터 적용')),pub.length?pub.map(l=>row(el('b',{},l.name),sub(`${l.region||'지역 미정'} · ${l.available_time}`),sub(`조건 ${l.conditions} · 행동 ${l.behavior} · 안전 ${l.safety} · 남은 자리 ${l.remaining}`))):sub('현재 공개된 모집이 없어요'),
+    h2('이미 가입했어요'),el('label',{},'내 번호',no),el('label',{},'접근 코드',code),
+    act('다시 들어오기',async()=>{const r=await api('login',+no.value,code.value.trim());uid=r.id;tok=r.token;localStorage.uid=uid;localStorage.token=tok;tab='홈'},{ok:'다시 오신 걸 환영해요'})];
+}
+
+const listingForm=d=>{const at=el('input',{placeholder:'가능 시간 (예: 평일 저녁)'}),cond=el('input',{placeholder:'참여 조건 (예: 성인·60분 동행)'}),cap=el('input',{type:'number',min:1,max:10,value:1,'aria-label':'모집 정원'});
+  return row(el('b',{},`${d.name} 공고 만들기`),el('label',{},'가능 시간',at),el('label',{},'참여 조건',cond),el('label',{},'모집 정원',cap),act('공고 올리기',()=>api('createListing',d.id,at.value.trim(),cond.value.trim(),+cap.value),{ok:'공고를 올렸어요. 산책 친구 신청을 기다려요'}))};
+
+const V={};
+// 홈: 다음 할 일 1개 + 알림
+V['홈']=async D=>{
+  const{me,owner}=D,[ns,apps,rq,mine]=await Promise.all([api('notifs'),api('apps'),api('resched'),owner?api('myListings'):[]]);
+  const un=ns.filter(x=>!x.read).length;
+  return [fresh&&el('div',{class:'note'},h2('접근 코드를 지금 저장하세요'),el('p',{},`내 번호 #${fresh.id}`),el('p',{},el('b',{},fresh.code)),sub('이 코드는 다시 로그인할 때 필요하며 실제 본인확인 수단이 아니에요.'),el('button',{class:'ghost',onclick:()=>{fresh=null;render()}},'저장했어요')),
+    el('section',{class:'hero'},el('h1',{},owner?'오늘의 산책,\n믿을 수 있는 친구에게.':'익숙한 발걸음에\n좋은 친구가 되어주세요.'),el('p',{},owner?'함께 적응하고, 준비가 되면 단독 산책을 맡겨보세요.':'처음엔 보호자와 함께, 익숙해지면 강아지와 둘이 걸어요.')),
+    el('div',{class:'overview'},...[['함께하는 관계',D.h.rels.filter(r=>!['ended','blocked'].includes(r.status)).length],['단독 산책 가능',D.h.rels.filter(r=>r.status=='active_solo').length],['완료한 산책',D.h.bookings.filter(b=>b.status=='completed').length]].map(([t,n])=>el('div',{},el('strong',{},n),el('span',{},t)))),
+    todo(D,apps,rq,mine),el('div',{class:'lock'},LOCK),
+    !owner&&[h2('주변 공고'),row(sub(me.region?`내 지역: ${me.region}`:'MY에서 활동 지역을 저장하면 확인할 수 있어요'),
+      act('주변 공고 확인',()=>api('checkNearby'),{cls:'ghost',ok:k=>k?`${me.region} 주변에 열린 공고 ${k}개가 있어요`:'주변에 열린 공고가 없어요. 새 공고가 올라오면 알려드려요'}))],
+    h2('알림',un?el('span',{class:'badge go'},`새 알림 ${un}`):null),
+    un?act('모두 읽음',()=>api('readNotifs'),{cls:'ghost',ok:'알림을 모두 읽었어요'}):null,
+    ns.length?ns.slice(0,10).map(x=>row(el('div',{class:x.read?'read':'unread'},tr(x.msg)),sub(fmt(x.at)))):sub('아직 알림이 없어요')];
+};
+function todo(D,apps,rq,mine){
+  const{h,me,owner,side}=D,B=h.bookings,T=(msg,...a)=>el('div',{class:'todo'},el('b',{},'다음 할 일'),el('p',{},msg),...a);
+  const who=r=>owner?nameOf(r.walker_name,r.walker_id):nameOf(r.owner_name,r.owner_id);
+  if(me.status!='active')return T('계정이 정지되어 있어요. 운영자 확인을 기다려주세요.');
+  if(!me.setup_done){const rg=el('input',{placeholder:'활동 지역 (예: 강남구)',value:me.region||''}),tm=el('input',{placeholder:'선호 시간 (예: 평일 저녁)',value:me.time||''}),ex=owner?null:el('input',{placeholder:'반려견 산책 경험',value:me.experience||''}),consent=el('input',{type:'checkbox'}),safety=el('input',{type:'checkbox'});
+    return T(`기본 설정을 마치면 ${owner?'강아지 등록과 공고':'공고 신청'}를 할 수 있어요.`,el('div',{class:'note'},'현재 자격 표시는 시연용이며 실제 본인확인·성인인증이 아니에요.'),el('label',{},'활동 지역',rg),el('label',{},'선호 시간',tm),ex&&el('label',{},'산책 경험',ex),
+      el('label',{class:'check'},consent,'필수 이용조건과 개인정보 처리 안내에 동의합니다'),el('label',{class:'check'},safety,'안전수칙을 읽고 교육 내용을 확인했습니다'),
+      act('설정 완료',()=>api('completeSetup',rg.value.trim(),tm.value.trim(),ex?ex.value.trim():null,consent.checked,safety.checked),{ok:'설정 완료! 이제 시작해볼까요'}))}
+  if(owner){
+    if(!h.dogs.length)return T('강아지를 등록해주세요. 운영자 심사 후 공고를 올릴 수 있어요.',goTab('매칭'));
+    const ready=h.dogs.find(d=>d.status=='listed'&&!mine.some(l=>l.dog_id==d.id&&l.status!='closed'))&&!h.rels.some(r=>!['ended','blocked'].includes(r.status));
+    if(ready)return T(`${ready.name} 심사가 끝났어요. 매칭 탭에서 모집 조건을 입력해 공고를 올려보세요.`,goTab('매칭'));
+    const ps=!mine.some(l=>l.status=='open')&&mine.find(l=>l.status=='paused'&&h.dogs.some(d=>d.id==l.dog_id&&d.status=='listed'));
+    if(ps)return T(`${ps.name} 공고가 일시중지 상태예요.`,act('다시 열기',()=>api('setListingStatus',ps.id,'open'),{ok:'공고를 다시 열었어요'}));
+    if(!h.dogs.some(d=>d.status=='listed')){
+      if(h.dogs.some(d=>d.status=='review_pending'))return T('강아지 심사 중이에요. 승인되면 알림으로 알려드려요.');
+      return T('강아지 심사가 거절됐어요. 정보를 수정하면 다시 심사받아요.',goTab('MY'))}
+    const n=apps.filter(a=>a.owner_id==me.id&&a.status=='submitted').length;
+    if(n)return T(`새 신청 ${n}건이 왔어요. 산책 친구 정보를 보고 답해주세요.`,goTab('매칭'));
+  }
+  const mp=h.rels.find(r=>r.status=='meet_pending'&&!B.some(b=>b.rel_id==r.id&&LIVE.includes(b.status)));
+  if(mp)return T(`${who(mp)}님과 연결됐어요. 첫 만남(동행) 시간을 제안해주세요.`,goTab('관계'));
+  const inc=B.find(b=>b.status=='proposed'&&b.proposer!=me.id);
+  if(inc)return T(`${who(D.rel[inc.rel_id])}님이 ${L[inc.kind]}을 제안했어요: ${span(inc.start_at,inc.end_at)}`,act('수락',()=>api('acceptBooking',inc.id),{ok:'일정이 확정됐어요'}),goTab('일정'));
+  if(rq.some(q=>q.status=='pending'&&q.proposer!=me.id))return T('상대가 일정 시간 변경을 제안했어요.',goTab('일정'));
+  const on=B.find(b=>b.status=='ongoing');
+  if(on)return T(`${L[on.kind]}이 진행 중이에요. 일정에서 진행 상황을 확인하세요.`,goTab('일정'));
+  const cp=B.find(b=>b.status=='completion_pending'&&!b['ok_'+side]);
+  if(cp)return T(`${who(D.rel[cp.rel_id])}님과의 산책이 잘 끝났는지 확인해주세요.`,goTab('일정'));
+  const cf=h.rels.find(r=>r.status=='confirmation_pending'&&!r['first_ok_'+side]);
+  if(cf)return T(`${who(cf)}님과 첫 만남 어땠나요? 계속 만날지 정해주세요.`,goTab('관계'));
+  if(!owner&&!me.region)return T('활동 지역을 저장하면 내 동네 새 공고 알림을 받아요.',goTab('MY'));
+  if(B.some(b=>b.status=='accepted'&&b.end_at<Date.now()))return T('시간이 지난 일정이 있어요. 산책했는지 일정 탭에서 정리해주세요.',goTab('일정'));
+  const nx=B.filter(b=>b.status=='accepted').sort((a,b)=>a.start_at-b.start_at)[0];
+  if(nx)return T(`다음 산책: ${who(D.rel[nx.rel_id])}님 · ${span(nx.start_at,nx.end_at)}`,goTab('일정'));
+  const ac=h.rels.find(r=>r.status=='active_accompanied'&&!B.some(b=>b.rel_id==r.id&&LIVE.includes(b.status)));
+  if(ac)return T(`${who(ac)}님과 추가 동행 또는 단독 산책 전환을 선택하세요.`,goTab('관계'));
+  if(h.rels.some(r=>r.status=='active_solo'))return T(owner?'준비된 산책 친구에게 다음 산책을 맡겨보세요.':'단독 산책이 가능한 관계가 있어요. 다음 약속을 잡아보세요.',goTab('관계'));
+  if(B.some(b=>['disputed','no_show_reported'].includes(b.status)))return T('운영자가 검토 중인 일정이 있어요. 결과는 알림으로 알려드려요.',goTab('일정'));
+  if(!owner&&apps.some(a=>a.walker_id==me.id&&a.status=='submitted'))return T('보호자 답변을 기다리는 중이에요. 72시간 안에 답이 없으면 자동 만료돼요.',goTab('매칭'));
+  return T(owner?'새 신청을 기다리는 중이에요. 오면 알림으로 알려드려요.':'열린 공고를 둘러보고 신청해보세요.',goTab('매칭'));
+}
+
+V['매칭']=async D=>{
+  const{h,me,owner}=D,apps=await api('apps');
+  if(owner){
+    const mine=await api('myListings'),nm=el('input',{placeholder:'강아지 이름',maxLength:20}),bh=el('input',{placeholder:'행동 특성 (예: 낯선 사람에게 천천히 적응)'}),hl=el('input',{placeholder:'건강 정보 (예: 슬개골 주의)'}),sf=el('input',{placeholder:'안전 주의사항 (예: 하네스·이중 리드줄)'}),rec=apps.filter(a=>a.owner_id==me.id);
+    return [h2('내 강아지'),
+      h.dogs.map(d=>row(el('div',{},d.name,badge(d.status,d.status=='listed'?'go':d.status=='rejected'?'bad':''),sub(`행동 ${d.behavior||'-'} · 건강 ${d.health||'-'} · 안전 ${d.safety||'-'}`),d.review_note&&sub('심사 메모: '+d.review_note)),
+        d.status=='review_pending'&&sub('운영자가 확인 중이에요'),
+        d.status=='listed'&&!mine.some(l=>l.dog_id==d.id&&l.status!='closed')&&listingForm(d))),
+      row(el('label',{},'새 강아지 등록 (등록 후 운영자 심사)',nm),el('label',{},'행동 특성',bh),el('label',{},'건강 정보',hl),el('label',{},'안전 주의사항',sf),act('등록',()=>api('registerDog',nm.value,bh.value,hl.value,sf.value),{ok:'등록했어요. 심사가 끝나면 알려드려요'})),
+      h2('내 공고'),
+      mine.length?mine.map(l=>{const at=el('input',{placeholder:'가능 시간',value:l.available_time||''}),cond=el('input',{placeholder:'참여 조건',value:l.conditions||''}),cap=el('input',{type:'number',min:1,max:10,value:l.capacity||1,'aria-label':'모집 정원'});return row(el('div',{},`${l.name} 산책 친구 모집`,badge(l.status,l.status=='open'?'go':''),sub(`${l.available_time||'-'} · ${l.conditions||'-'} · ${l.filled}/${l.capacity}명`)),
+        l.status=='open'&&act('일시중지',()=>api('setListingStatus',l.id,'paused'),{cls:'ghost',ok:'공고를 잠시 멈췄어요'}),
+        l.status=='paused'&&[el('label',{},'가능 시간',at),el('label',{},'참여 조건',cond),el('label',{},'모집 정원',cap),act('다시 열기',()=>api('setListingStatus',l.id,'open',at.value.trim(),cond.value.trim(),+cap.value),{cls:'ghost',ok:'공고를 다시 열었어요'})],
+        l.status!='closed'&&act('모집 종료',()=>api('setListingStatus',l.id,'closed'),{cls:'danger',confirm:'공고를 종료할까요? 종료한 공고는 다시 열 수 없어요.',ok:'공고를 종료했어요'}))}):sub('아직 올린 공고가 없어요'),
+      h2('받은 신청'),
+      rec.length?rec.map(a=>{const w=nameOf(a.walker_name,a.walker_id);return row(el('div',{},el('b',{},w),` → ${a.name}`,badge(a.status,a.status=='approved'?'go':'')),
+        sub([a.walker_region&&`지역 ${a.walker_region}`,a.walker_time&&`가능 시간 ${a.walker_time}`].filter(Boolean).join(' · ')||'프로필 정보 없음'),
+        a.status=='submitted'&&[act('승인',()=>api('decide',a.id,true),{ok:r=>r=='EXPIRED'?'72시간이 지나 신청이 만료됐어요':'승인했어요! 관계 탭에서 첫 만남을 잡아보세요'}),
+          act('거절',()=>api('decide',a.id,false),{cls:'danger',confirm:`${w}님의 신청을 거절할까요?`,ok:'거절했어요'})])}):sub('아직 받은 신청이 없어요')];
+  }
+  if(rf===null)rf=me.region||'';
+  const f=el('input',{placeholder:'지역 (비우면 전체)',value:rf,'aria-label':'지역 필터'}),ft=el('input',{placeholder:'가능 시간 검색',value:rt}),fc=el('input',{placeholder:'조건 검색',value:rc}),ls=await api('listings',rf||null,rt||null,rc||null),my=apps.filter(a=>a.walker_id==me.id);
+  return [h2('열린 공고'),row(f,ft,fc,el('button',{class:'ghost',onclick:()=>{rf=f.value.trim();rt=ft.value.trim();rc=fc.value.trim();render()}},'찾기')),
+    ls.length?ls.map(l=>{const done=my.find(a=>a.listing_id==l.id&&['submitted','approved'].includes(a.status));
+      return row(el('div',{},el('b',{},l.name),el('span',{class:'sub'},` · 보호자 ${nameOf(l.owner_name,l.owner_id)}`)),
+        sub([l.region||'지역 미정',l.available_time,`조건 ${l.conditions}`,`행동 ${l.behavior}`,`안전 ${l.safety}`,`남은 자리 ${l.capacity-l.filled}`].filter(Boolean).join(' · ')),
+        done?badge(done.status,'go'):act('신청하기',()=>api('apply',l.id),{ok:'신청했어요. 보호자가 72시간 안에 답해요'}))}):sub(rf?`${rf}에 열린 공고가 없어요`:'열린 공고가 없어요'),
+    h2('내 신청'),
+    my.length?my.map(a=>row(el('div',{},`${a.name} 공고`,badge(a.status,a.status=='approved'?'go':'')),
+      a.status=='approved'&&sub('관계 탭에서 첫 만남을 잡아보세요'),
+      a.status=='submitted'&&act('신청 철회',()=>api('withdrawApp',a.id),{cls:'ghost',confirm:'신청을 철회할까요?',ok:'신청을 철회했어요'}))):sub('아직 신청한 공고가 없어요')];
+};
+
+V['관계']=async D=>{
+  const{h,owner,side}=D,fin=r=>['ended','blocked'].includes(r.status);
+  if(!h.rels.length)return [el('div',{class:'lock'},LOCK),sub(owner?'신청을 승인하면 관계가 생겨요':'신청이 승인되면 관계가 생겨요')];
+  return [el('div',{class:'lock'},LOCK),[...h.rels].sort((a,b)=>fin(a)-fin(b)||b.id-a.id).map(r=>{
+    const who=owner?nameOf(r.walker_name,r.walker_id):nameOf(r.owner_name,r.owner_id);
+    const fb=r.status=='meet_pending'&&h.bookings.find(b=>b.rel_id==r.id&&b.kind=='first'&&LIVE.includes(b.status));
+    const desc=el('input',{placeholder:'신고 내용 (필수)',maxLength:1000});
+    return row(el('div',{},el('b',{},who),badge(r.status,r.status=='active_accompanied'?'go':r.status=='paused_incident'?'bad':'')),sub('강아지 '+(r.dogs||'-')),
+      r.status=='meet_pending'&&(fb?sub(`첫 만남 ${span(fb.start_at,fb.end_at)}${fb.public_place?' · '+fb.public_place:''} · ${L[fb.status]} — 일정 탭에서 관리해요`):when('첫 만남(동행) 시간 제안',(s,e,p)=>api('proposeBooking',r.id,'first',s,e,p),true)),
+      r.status=='confirmation_pending'&&(r['first_ok_'+side]?sub('상대의 답을 기다리는 중이에요'):[el('p',{},'첫 만남 어땠나요? 계속 함께 산책할까요?'),
+        act('계속 만날래요',()=>api('firstMeetConsent',r.id,true),{ok:x=>x=='active_accompanied'?'이제 정기 산책을 잡을 수 있어요':'좋아요! 상대의 답을 기다려요'}),
+        act('여기서 끝낼게요',()=>api('firstMeetConsent',r.id,false),{cls:'danger',confirm:`${who}님과의 관계를 끝낼까요? 되돌릴 수 없어요.`,ok:'관계를 끝냈어요'})]),
+      ['active_accompanied','active_solo'].includes(r.status)&&[
+        el('div',{class:'route'},...['첫 동행 완료','적응 동행','단독 산책'].map((t,i)=>el('span',{class:(r.status=='active_solo'?i===2:i===1)?'current':''},t))),
+        el('p',{},`함께 마친 동행 ${r.accompanied_count}회`),
+        r.status=='active_accompanied'&&[sub('보통 1~2회 함께 걸으며 적응해요. 횟수와 관계없이 양측 동의가 있어야 단독 산책을 시작해요.'),
+          sub(`보호자 ${r.solo_ok_owner?'동의 완료':'동의 대기'} / 산책 친구 ${r.solo_ok_walker?'동의 완료':'동의 대기'}`),
+          !r['solo_ok_'+side]&&act('단독 산책에 동의',()=>api('soloConsent',r.id,true),{confirm:'강아지의 특성과 주의사항을 확인했고, 보호자 없이 산책하는 데 동의하나요?',ok:x=>x=='active_solo'?'양측 동의 완료! 단독 산책을 예약하세요':'동의했어요. 상대의 동의를 기다려요'}),
+          when('추가 적응 동행 시간',(s,e)=>api('proposeBooking',r.id,'regular',s,e))],
+        r.status=='active_solo'&&when(owner?'단독 산책 맡기기':'단독 산책 일정 제안',(s,e,p)=>api('proposeBooking',r.id,'solo',s,e,p),true),
+        !!r['solo_ok_'+side]&&act('단독 동의 철회',()=>api('soloConsent',r.id,false),{cls:'ghost',confirm:'동의를 철회하면 예정된 단독 산책이 취소되고 적응 동행 단계로 돌아가요.',ok:'동의를 철회했어요'})],
+      r.status=='paused_incident'&&el('p',{class:'warn'},'긴급 신고로 관계와 일정이 멈춰 있어요. 운영자가 확인 후 알려드려요.'),
+      !fin(r)&&el('details',{},el('summary',{},'신고 · 관계 종료'),
+        el('label',{},'신고 내용',desc),act('일반 신고',()=>api('report',r.id,'standard',desc.value),{cls:'ghost',confirm:'일반 신고를 접수할까요? 운영자가 확인해요.',ok:'신고를 접수했어요'}),
+        act('긴급 신고',()=>api('report',r.id,'urgent',desc.value),{cls:'danger',confirm:'긴급 신고하면 이 관계와 예정된 일정이 바로 멈춰요. 위급하면 112·119에 먼저 연락하세요. 신고할까요?',ok:'긴급 신고를 접수했어요'}),
+        act('관계 종료',()=>api('endRelation',r.id,false),{cls:'danger',confirm:`${who}님과의 관계를 끝낼까요? 예정된 일정도 취소돼요.`,ok:'관계를 끝냈어요'}),
+        act('종료하고 차단',()=>api('endRelation',r.id,true),{cls:'danger',confirm:`${who}님과 관계를 끝내고 차단할까요? 서로의 공고·신청이 보이지 않아요.`,ok:'종료하고 차단했어요'})))})];
+};
+
+V['일정']=async D=>{
+  const{h,me,owner,side}=D,rq=(await api('resched')).filter(q=>q.status=='pending'),up=LIVE;
+  const R={accepted:'시간을 바꿨어요',rejected:'거절했어요. 원래 일정을 유지해요',expired:'제안이 만료돼 원래 일정을 유지해요',failed:'그 시간엔 바꿀 수 없어 원래 일정을 유지해요'};
+  const card=b=>{const r=D.rel[b.rel_id],who=owner?nameOf(r.walker_name,r.walker_id):nameOf(r.owner_name,r.owner_id),mine=b.proposer==me.id,q=rq.filter(x=>x.booking_id==b.id);
+    const report=el('textarea',{placeholder:'산책 경로, 배변 여부, 강아지 컨디션과 특이사항',maxLength:1000,'aria-label':'산책 리포트'});
+    return row(el('div',{},el('b',{},who),` · ${L[b.kind]}`,badge(b.status,['accepted','ongoing','completed'].includes(b.status)?'go':['disputed','no_show_reported','incident'].includes(b.status)?'bad':'')),sub(span(b.start_at,b.end_at)),b.public_place&&sub('만나는 장소 '+b.public_place),
+      b.status=='proposed'&&[mine?sub('상대의 수락을 기다리는 중이에요'):act('수락',()=>api('acceptBooking',b.id),{ok:'일정이 확정됐어요'}),
+        act(mine?'제안 취소':'거절',()=>api('cancelBooking',b.id),{cls:'ghost',confirm:mine?'제안을 취소할까요?':'이 제안을 거절할까요?',ok:mine?'제안을 취소했어요':'거절했어요'})],
+      b.status=='accepted'&&[
+        b.kind=='solo'&&[sub(`인계 확인: 보호자 ${b.handoff_owner?'완료':'대기'} / 산책 친구 ${b.handoff_walker?'완료':'대기'}`),
+          !b['handoff_'+side]&&act(owner?'반려견 인계 확인':'반려견 인수 확인',()=>api('confirmHandoff',b.id),{confirm:'반려견을 직접 인계·인수하고 목줄, 용품, 주의사항을 확인했나요?',ok:'인계를 확인했어요'})],
+        (b.kind!='solo'||(!owner&&b.handoff_owner&&b.handoff_walker))&&act('산책 시작',()=>api('startBooking',b.id),{ok:'즐거운 산책 되세요! 끝나면 종료를 눌러주세요'}),
+        act('일정 취소',()=>api('cancelBooking',b.id),{cls:'ghost',confirm:'이 일정을 취소할까요? 상대 일정에서도 취소돼요.',ok:'일정을 취소했어요'}),
+        act('노쇼 신고',()=>api('reportNoShow',b.id),{cls:'danger',confirm:'상대가 오지 않았나요? 노쇼로 신고하면 운영자가 확인해요.',ok:'노쇼 신고를 접수했어요'}),
+        !q.length&&el('details',{},el('summary',{},'시간 변경 제안'),when('새 시간',(s,e)=>api('requestReschedule',b.id,s,e)))],
+      b.status=='ongoing'&&(b.kind=='solo'?(owner?sub('산책 친구가 산책 중이에요. 귀가 후 직접 반려견을 인수하고 확인해주세요.'):[el('label',{},'산책 리포트',report),act('귀가 및 리포트 제출',()=>api('endBooking',b.id,report.value),{ok:'귀가 기록을 보냈어요. 양측 인수·인계 확인이 필요해요'})]):act('산책 종료',()=>api('endBooking',b.id),{ok:'수고했어요! 잘 끝났는지 확인해주세요'})),
+      b.walk_report&&el('div',{class:'note'},el('b',{},'산책 리포트'),el('p',{},b.walk_report)),
+      b.status=='completion_pending'&&(b['ok_'+side]?sub('상대의 확인을 기다리는 중이에요'):[el('p',{},'산책이 잘 끝났나요?'),
+        act(b.kind=='solo'?(owner?'반려견 인수 완료':'보호자에게 인계 완료'):'잘 끝났어요',()=>api('confirmEnd',b.id,true),{confirm:b.kind=='solo'?'반려견이 보호자에게 안전하게 돌아왔나요?':null,ok:x=>x=='completed'?'산책 완료!':'확인했어요. 상대의 확인을 기다려요'}),
+        act('문제 있었어요',()=>api('confirmEnd',b.id,false),{cls:'danger',confirm:'문제가 있었다고 표시하면 운영자가 검토해요. 진행할까요?',ok:'운영자 검토로 넘겼어요'})]),
+      ['disputed','no_show_reported'].includes(b.status)&&sub('운영자가 검토 중이에요'),
+      q.map(x=>el('div',{class:'note'},`변경 제안: ${span(x.start_at,x.end_at)}`,x.proposer==me.id?sub('상대의 응답을 기다리는 중이에요'):
+        [el('br'),act('변경 수락',()=>api('respondReschedule',x.id,true),{ok:k=>R[k]}),act('변경 거절',()=>api('respondReschedule',x.id,false),{cls:'ghost',ok:k=>R[k]})])))};
+  // 다가오는 = 예정·진행 중, 시간 지난 예정은 '확인 필요', 노쇼·분쟁은 '운영자 검토 중'
+  const B=[...h.bookings].sort((a,b)=>a.start_at-b.start_at),now=Date.now(),RVS=['disputed','no_show_reported'],
+    RV=B.filter(b=>RVS.includes(b.status)),L2=B.filter(b=>up.includes(b.status)&&!RVS.includes(b.status)),
+    OD=L2.filter(b=>['proposed','accepted'].includes(b.status)&&b.end_at<now),U=L2.filter(b=>!OD.includes(b)),P=B.filter(b=>!up.includes(b.status)).reverse();
+  return [el('div',{class:'lock'},LOCK),h2(owner?'맡긴 산책과 동행 일정':'맡은 산책과 동행 일정'),U.length?U.map(card):sub('잡힌 일정이 없어요. 관계 탭에서 제안해보세요'),
+    OD.length?[h2('시간이 지난 일정'),sub('산책했다면 시작·종료를, 안 했다면 취소나 노쇼 신고를 해주세요'),OD.map(card)]:null,
+    RV.length?[h2('운영자 검토 중'),RV.map(card)]:null,
+    P.length?el('details',{},el('summary',{},`지난 일정 ${P.length}건`),P.map(card)):null];
+};
+
+V['MY']=async D=>{
+  const{h,me,owner}=D,ac=await api('activity');
+  const nm=el('input',{value:me.name||'',maxLength:20}),rg=el('input',{value:me.region||'',placeholder:'예: 강남구'}),tm=el('input',{value:me.time||'',placeholder:'예: 평일 저녁'}),ex=owner?null:el('input',{value:me.experience||'',placeholder:'반려견 산책 경험'});
+  const rn=id=>{const r=D.rel[id];return r?(owner?nameOf(r.walker_name,r.walker_id):nameOf(r.owner_name,r.owner_id)):'관계 #'+id};
+  return [h2('프로필'),row(el('div',{},el('b',{},nameOf(me.name,me.id)),badge(me.role),badge(me.status,me.status=='active'?'go':'bad')),
+      el('div',{},'내 번호 ',el('b',{},'#'+me.id),el('span',{class:'sub'},' — 다시 로그인할 때 번호와 가입 시 접근 코드가 필요해요')),
+      el('label',{},'이름',nm),el('label',{},'활동 지역',rg),el('label',{},'선호 시간',tm),ex&&el('label',{},'산책 경험',ex),
+      act('저장',()=>api('setProfile',rg.value.trim()||null,tm.value.trim()||null,nm.value.trim()||null,ex?ex.value.trim()||null:null),{ok:'프로필을 저장했어요'}),sub('필수 지역·시간·경험을 지우면 신규 신청과 예약이 다시 잠겨요.')),
+    owner&&h.dogs.length&&[h2('강아지 정보 수정'),h.dogs.map(d=>{const n=el('input',{value:d.name,maxLength:20}),bh=el('input',{value:d.behavior||'',placeholder:'행동 특성'}),hl=el('input',{value:d.health||'',placeholder:'건강 정보'}),sf=el('input',{value:d.safety||'',placeholder:'안전 주의사항'});
+      return row(el('label',{},d.name,badge(d.status),n),el('label',{},'행동 특성',bh),el('label',{},'건강 정보',hl),el('label',{},'안전 주의사항',sf),d.review_note&&sub('심사 메모: '+d.review_note),act('수정',()=>api('editDog',d.id,n.value,bh.value,hl.value,sf.value),{cls:'ghost',confirm:'수정하면 다시 심사를 받고, 열린 공고는 일시중지돼요. 수정할까요?',ok:'수정했어요. 심사가 끝나면 알려드려요'}))})],
+    h2('활동 내역'),ac.bookings.map(b=>row(el('div',{},`${rn(b.rel_id)} · ${L[b.kind]}`,badge(b.status)),sub(span(b.start_at,b.end_at)),b.walk_report&&el('div',{class:'note'},el('b',{},'산책 리포트'),el('p',{},b.walk_report)))),
+    ac.reports.map(p=>row(el('div',{},`${L[p.urgency]} 신고 · ${rn(p.rel_id)}`,badge(p.status)))),
+    !(ac.bookings.length+ac.reports.length)&&sub('아직 활동 내역이 없어요'),
+    h2('🛟 안전센터'),el('p',{},SAFE),
+    h2('계정'),act('계정 전환',signOut,{cls:'ghost',ok:'전환할 계정을 골라주세요'}),
+    act('로그아웃',async()=>{await api('logout');dropAcct(uid);signOut()},{cls:'ghost',confirm:`로그아웃할까요? 다시 들어오려면 내 번호 #${me.id}와 접근 코드가 필요해요.`,ok:'로그아웃했어요'}),
+    act('회원 탈퇴',async()=>{await api('withdrawAccount');dropAcct(uid);signOut()},{cls:'danger',confirm:'탈퇴하면 공고·관계·예정 일정이 종료되고 다시 로그인할 수 없어요. 기록 보존 정책에 따라 기존 활동 기록은 남습니다. 탈퇴할까요?',ok:'탈퇴 처리했어요'})];
+};
+
+async function adminView(){
+  const out=[h2('운영'),el('div',{class:'lock'},'단독 산책은 동행 완료와 양측 전환 동의 후 예약할 수 있어요. 시연용 인증이며 보험·결제는 제공하지 않습니다.'),admBox()];
+  if(!adm)return [...out,sub('서버의 ADMIN_KEY 환경변수와 같은 키를 입력하세요.')];
+  let a;try{a=await api('adminList')}catch(e){return [...out,el('p',{class:'warn'},why(e))]}
+  const s=a.stats,un=id=>{const u=a.users.find(x=>x.id==id);return u?`${nameOf(u.name,u.id)} #${u.id}`:'#'+id};
+  return [...out,issued&&el('div',{class:'note'},h2('새 접근 코드를 지금 전달하세요'),el('p',{},`사용자 #${issued.id}`),el('p',{},el('b',{},issued.code)),sub('기존 로그인 세션은 모두 폐기됐고 이 코드는 다시 표시되지 않아요.'),el('button',{class:'ghost',onclick:()=>{issued=null;render()}},'전달했어요')),
+    row(sub(`사용자 ${s.users} · 심사대기 강아지 ${s.dogsPending} · 열린 공고 ${s.openListings} · 활성 관계 ${s.activeRels} · 완료 산책 ${s.completed} · 분쟁 ${s.disputes} · 미처리 신고 ${s.openReports}`)),
+    el('div',{class:'overview'},el('div',{},el('strong',{},s.soloRels),el('span',{},'단독 전환 관계')),el('div',{},el('strong',{},s.soloCompleted),el('span',{},'단독 산책 완료'))),
+    h2('강아지 심사'),a.dogs.length?a.dogs.map(d=>{const note=el('input',{placeholder:'심사 메모 (거절 시 필수)',value:d.review_note||''});return row(el('div',{},`${d.name} · 보호자 ${un(d.owner_id)}`,badge(d.status),sub(`행동 ${d.behavior||'-'} · 건강 ${d.health||'-'} · 안전 ${d.safety||'-'}`)),
+      d.status=='review_pending'&&[el('label',{},'심사 메모',note),act('승인',()=>api('reviewDog',d.id,'listed',note.value.trim()||null),{ok:'승인했어요'}),act('거절',()=>api('reviewDog',d.id,'rejected',note.value.trim()||null),{cls:'danger',confirm:`${d.name} 심사를 거절할까요?`,ok:'거절했어요'})])}):sub('없음'),
+    h2('분쟁과 노쇼'),a.disputes.length?a.disputes.map(b=>{const why=el('input',{placeholder:'결정 사유 (필수)',maxLength:500});return row(el('div',{},`일정 #${b.id} · ${L[b.kind]}`,badge(b.status,'bad')),sub(span(b.start_at,b.end_at)),el('label',{},'결정 사유',why),
+      act('완료로 처리',()=>api('resolveDispute',b.id,'completed',why.value),{ok:'완료로 처리했어요'}),act('취소로 처리',()=>api('resolveDispute',b.id,'cancelled',why.value),{cls:'ghost',confirm:`일정 #${b.id}을 취소로 처리할까요?`,ok:'취소로 처리했어요'}))}):sub('없음'),
+    h2('신고'),a.reports.length?a.reports.map(p=>{const note=el('input',{placeholder:'조사 메모',value:p.investigating_note||''}),reason=el('input',{placeholder:'결정 사유 (필수)',value:p.decision_reason||''}),open=['received','triage','investigating'].includes(p.status);return row(el('div',{},`신고 #${p.id} · ${un(p.reporter)} · 관계 #${p.rel_id}`,badge(p.urgency,p.urgency=='urgent'?'bad':''),badge(p.status),sub(p.description||'설명 없음'),p.temp_measure&&sub(`임시조치: ${p.temp_scope} · 해제 기준: ${p.release_criteria}`)),
+      open&&[el('label',{},'조사 메모',note),act('조사 중으로 전환',()=>api('investigateReport',p.id,note.value),{cls:'ghost',ok:'조사 상태를 저장했어요'}),el('label',{},'결정 사유',reason),act('문제없음',()=>api('resolveReport',p.id,'clear',reason.value),{ok:'문제없음으로 처리했어요'}),
+        act('제한 조치',()=>api('resolveReport',p.id,'restrict',reason.value),{cls:'danger',confirm:'제한 조치하면 이 관계가 종료돼요. 진행할까요?',ok:'제한 조치했어요'})])}):sub('없음'),
+    h2('공고'),a.listings.length?a.listings.map(l=>row(el('div',{},`공고 #${l.id} · ${l.dog_name} · 보호자 ${l.owner_name||'-'}`,badge(l.status)),sub(`${l.available_time} · 조건 ${l.conditions}`))):sub('없음'),
+    h2('일정'),a.bookings.length?a.bookings.map(b=>row(el('div',{},`일정 #${b.id} · 관계 #${b.rel_id} · ${L[b.kind]||b.kind}`,badge(b.status)),sub(span(b.start_at,b.end_at)))):sub('없음'),
+    h2('사용자'),a.users.map(u=>{const why=el('input',{placeholder:'상태 변경 사유 (필수)',maxLength:500});return row(el('div',{},`${nameOf(u.name,u.id)} #${u.id}`,badge(u.role),badge(u.status,u.status=='active'?'':'bad')),u.region&&sub(u.region),sub('검증: '+(u.verification_status=='demo_unverified'?'시연용 · 실제 본인확인 아님':(u.verification_status||'-'))),
+      act('접근 코드 재발급',async()=>{const code=await api('resetAccess',u.id);issued={id:u.id,code};return code},{cls:'ghost',confirm:`${nameOf(u.name,u.id)}님의 접근 코드를 재발급할까요? 기존 로그인은 모두 해제돼요.`,ok:'새 접근 코드를 발급했어요'}),
+      el('label',{},'상태 변경 사유',why),u.status!='suspended'&&act('정지',()=>api('setUserStatus',u.id,'suspended',why.value),{cls:'danger',confirm:`${nameOf(u.name,u.id)}님 계정을 정지할까요?`,ok:'정지했어요'}),
+      u.status!='active'&&act('활성화',()=>api('setUserStatus',u.id,'active',why.value),{cls:'ghost',ok:'활성화했어요'}))})];
+}
+render();
+</script>

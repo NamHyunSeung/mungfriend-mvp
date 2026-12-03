@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { openDb, svc } from './core.js';
 
 const USER = 'soloConsent confirmHandoff completeSetup registerDog createListing apply withdrawApp decide proposeBooking acceptBooking cancelBooking reportNoShow startBooking endBooking confirmEnd requestReschedule respondReschedule firstMeetConsent endRelation report home block listings apps resched setProfile notifs readNotifs checkNearby editDog setListingStatus myListings activity withdrawAccount'.split(' ');
+USER.push(...'setDogActivity createRequests requestBoard myRequests applyRequest withdrawRequestApp selectRequest cancelRequest weekSummary demoPlan setDemoPlan pilotMetrics demoInfo demoReviewDog demoAction exportDemo'.split(' '));
 const ADMIN = 'reviewDog setUserStatus investigateReport resolveReport adminList resolveDispute stats resetAccess'.split(' ');
 const send = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(body)); };
 const tokenOf = req => String(req.headers.authorization || '').match(/^Bearer (\S+)$/)?.[1] || '';
@@ -16,9 +17,9 @@ export function createServer({ db = openDb(process.env.DB || 'mvp.db'), adminKey
 
   const server = http.createServer((req, res) => {
     const path = req.url.split('?')[0];
-    if (req.method === 'GET' && (path === '/' || path === '/admin')) {
+    if (req.method === 'GET' && ['/', '/admin', '/classic'].includes(path)) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      return res.end(readFileSync(new URL('./index.html', import.meta.url)));
+      return res.end(readFileSync(new URL(path==='/'?'./index.html':'./classic.html', import.meta.url)));
     }
     if (req.method !== 'POST' || !path.startsWith('/api/')) return send(res, 404, { code: 'NO_METHOD' });
 
@@ -34,7 +35,9 @@ export function createServer({ db = openDb(process.env.DB || 'mvp.db'), adminKey
         const raw = Buffer.concat(chunks).toString('utf8');
         const m = path.slice(5), { args = [] } = raw ? JSON.parse(raw) : {};
         let out;
-        if (m === 'signup') {
+        if (m === 'startDemo') out=s.startDemo(...args);
+        else if (m === 'appPolicy') out=s.appPolicy();
+        else if (m === 'signup') {
           const id = s.signup(...args), credentials = s.createCredentials(id);
           out = { id, ...credentials };
         } else if (m === 'login') {

@@ -21,6 +21,22 @@ const post = async (server, method, args = [], token = '', extra = {}, bodyExtra
   return { status: response.status, body: JSON.parse(response.body) };
 };
 
+test('HTTP 빠른 시연은 독립 공간을 만들고 실제 관리자 권한과 다른 공간 선택을 차단',async t=>{
+ const x=start('secret',()=>Date.parse('2026-12-03T10:00:00+09:00'));t.after(x.stop);
+ const a=(await post(x.server,'startDemo',['owner'])).body.ok;
+ const b=(await post(x.server,'startDemo',['owner'])).body.ok;
+ const mine=(await post(x.server,'myRequests',[],a.token)).body.ok;
+ const theirs=(await post(x.server,'myRequests',[],b.token)).body.ok;
+ assert.equal(mine.length,3);assert.ok(mine.every(r=>!theirs.some(q=>q.id===r.id)));
+ const app=theirs.find(r=>r.candidates.length===2).candidates[0];
+ assert.equal((await post(x.server,'selectRequest',[app.id],a.token)).body.code,'NOT_PARTY');
+ assert.equal((await post(x.server,'myRequests')).status,401);
+ assert.equal((await post(x.server,'adminList',[],a.token)).status,403);
+ assert.equal((await post(x.server,'appPolicy')).body.ok.real_payments,false);
+ const home=await request(x.server,'GET','/');assert.match(home.body,/내 역할로 바로 체험/);
+ const classic=await request(x.server,'GET','/classic');assert.match(classic.body,/기존 계정 관리/);
+});
+
 test('HTTP 사용자 세션은 body uid를 무시하고 bearer 사용자로 실행', async t => {
   const x = start('secret'); t.after(x.stop);
   const a = (await post(x.server, 'signup', ['owner', '민지'])).body.ok;

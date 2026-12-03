@@ -56,7 +56,7 @@ async function fill(ph, val) {
 }
 async function tabTo(t) { await click(t, false); await until(`[...$('nav').children].some(b=>b.classList.contains('on')&&b.textContent==${J(t)})`, `탭 ${t}`); await sleep(300); }
 async function go(path) {
-  await cdp('Page.navigate', { url: BASE + path });
+  await cdp('Page.navigate', { url: BASE + (path==='/'?'/classic':path) });
   await until(`document.readyState=='complete'&&typeof $=='function'&&$('v').children.length>0`, '페이지 로드');
 }
 async function as(u) { // 사용자 전환: 토큰 심고 새로고침

@@ -1,6 +1,7 @@
 // 멍친구: 적응 동행 → 양측 동의 → 단독 산책. 권한·전환 조건은 서버에서 강제.
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { marketSchema, extendMarket } from './market.js';
 
 export const APP_TTL_MS = 72 * 3600e3;     // 신청 무응답 만료
 export const RESCHED_TTL_MS = 24 * 3600e3; // 변경 제안 만료 (ponytail: 임의 시안값)
@@ -23,6 +24,7 @@ export function openDb(path = ':memory:') {
   CREATE TABLE IF NOT EXISTS notifs(id INTEGER PRIMARY KEY, uid INT, at INT, msg TEXT, read INT DEFAULT 0);
   CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, uid INT, expires_at INT);
   `);
+  marketSchema(db);
   const cols = table => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(x => x.name));
   const add = (table, known, name, type) => { if (known.has(name)) return false; db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`); known.add(name); return true; };
   const uc = cols('users'), dc = cols('dogs'), lc = cols('listings'), bc = cols('bookings'), rc = cols('reports');
@@ -77,7 +79,7 @@ export function svc(db, now = () => Date.now()) {
   const all = (sql, ...a) => db.prepare(sql).all(...a);
   const run = (sql, ...a) => db.prepare(sql).run(...a);
   const log = (actor, action, detail) => run('INSERT INTO audit(at,actor,action,detail) VALUES(?,?,?,?)', now(), actor, action, JSON.stringify(detail ?? {}));
-  const tx = fn => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+  const tx = fn => { if (db.isTransaction) return fn(); db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
 
   const notify = (uid, msg) => { if (uid) run('INSERT INTO notifs(uid,at,msg) VALUES(?,?,?)', uid, now(), msg); };
   const user = id => one('SELECT * FROM users WHERE id=?', id) ?? deny('NO_USER');
@@ -133,7 +135,7 @@ export function svc(db, now = () => Date.now()) {
     log(a, 'block', { target: b }); notify(b, '상대방이 관계를 종료하고 차단했어요');
   };
 
-  return {
+  const service = {
     db, tx, user, run, one, all,
     signup: (role, name) => { if (!['owner', 'walker'].includes(role)) deny('BAD_ROLE'); return Number(run('INSERT INTO users(role,name) VALUES(?,?)', role, name == null ? null : nm(name)).lastInsertRowid); },
     createCredentials(uid) {
@@ -234,7 +236,7 @@ export function svc(db, now = () => Date.now()) {
       if (one(`SELECT 1 x FROM listings WHERE dog_id=? AND status!='closed'`, dogId)) deny('DUPLICATE'); // 1견 1진행 공고
       const at = text(availableTime, 'BAD_LISTING', 200), cond = text(conditions, 'BAD_LISTING', 300), cap = listingCapacity(capacity);
       const lid = Number(run('INSERT INTO listings(dog_id,available_time,conditions,capacity) VALUES(?,?,?,?)', dogId, at, cond, cap).lastInsertRowid);
-      const near = all(`SELECT id FROM users WHERE role='walker' AND status='active' AND region IS NOT NULL AND region=(SELECT region FROM users WHERE id=?)`, uid);
+      const near = all(`SELECT id FROM users WHERE role='walker' AND status='active' AND region IS NOT NULL AND region=(SELECT region FROM users WHERE id=?) AND demo_space IS (SELECT demo_space FROM users WHERE id=?)`, uid,uid);
       for (const w of near) notify(w.id, `내 지역에 새 공고 #${lid}`);
       log(uid, 'listing_create', { lid, dogId, capacity: cap }); return lid;
     },
@@ -249,6 +251,7 @@ export function svc(db, now = () => Date.now()) {
       return tx(() => {
         const u = gate(walkerId); if (u.role !== 'walker') deny('NOT_WALKER');
         const l = one('SELECT l.*,d.owner_id o,d.status ds FROM listings l JOIN dogs d ON d.id=l.dog_id WHERE l.id=?', listingId) ?? deny('NO_LISTING');
+        if ((u.demo_space||null)!==(user(l.o).demo_space||null)) deny('NOT_PARTY');
         if (l.status !== 'open' || l.ds !== 'listed' || l.filled >= l.capacity || user(l.o).status !== 'active') deny('LISTING_CLOSED');
         if (blocked(walkerId, l.o)) deny('BLOCKED');
         if (one(`SELECT 1 x FROM applications WHERE listing_id=? AND walker_id=? AND status IN ('submitted','approved')`, listingId, walkerId)) deny('DUPLICATE');
@@ -578,15 +581,15 @@ export function svc(db, now = () => Date.now()) {
       const rg = region || null, at = availableTime || null, cond = conditions || null;
       return all(`SELECT l.id,d.id dog_id,d.name,d.owner_id,u.region,u.name owner_name,u.time,l.available_time,l.conditions,l.capacity,l.filled,d.behavior,d.safety
         FROM listings l JOIN dogs d ON d.id=l.dog_id JOIN users u ON u.id=d.owner_id
-        WHERE l.status='open' AND l.filled<l.capacity AND d.status='listed' AND u.status='active' AND (? IS NULL OR u.region=?)
+        WHERE l.status='open' AND l.filled<l.capacity AND d.status='listed' AND u.status='active' AND u.demo_space IS (SELECT demo_space FROM users WHERE id=?) AND (? IS NULL OR u.region=?)
         AND (? IS NULL OR instr(lower(l.available_time),lower(?))>0) AND (? IS NULL OR instr(lower(l.conditions),lower(?))>0)
-        AND NOT EXISTS(SELECT 1 FROM blocks k WHERE (k.a=? AND k.b=d.owner_id) OR (k.b=? AND k.a=d.owner_id)) ORDER BY l.id DESC`, rg, rg, at, at, cond, cond, uid, uid);
+        AND NOT EXISTS(SELECT 1 FROM blocks k WHERE (k.a=? AND k.b=d.owner_id) OR (k.b=? AND k.a=d.owner_id)) ORDER BY l.id DESC`, uid,rg, rg, at, at, cond, cond, uid, uid);
     },
     publicListings(region = null, availableTime = null, conditions = null) {
       const rg = region || null, at = availableTime || null, cond = conditions || null;
       return all(`SELECT l.id,d.name,u.region,l.available_time,l.conditions,(l.capacity-l.filled) remaining,d.behavior,d.safety
         FROM listings l JOIN dogs d ON d.id=l.dog_id JOIN users u ON u.id=d.owner_id
-        WHERE l.status='open' AND l.filled<l.capacity AND d.status='listed' AND u.status='active' AND (? IS NULL OR u.region=?)
+        WHERE l.status='open' AND l.filled<l.capacity AND d.status='listed' AND u.status='active' AND u.demo_space IS NULL AND (? IS NULL OR u.region=?)
         AND (? IS NULL OR instr(lower(l.available_time),lower(?))>0) AND (? IS NULL OR instr(lower(l.conditions),lower(?))>0)
         ORDER BY l.id DESC`, rg, rg, at, at, cond, cond);
     },
@@ -611,4 +614,5 @@ export function svc(db, now = () => Date.now()) {
         FROM bookings b JOIN rels r ON r.id=b.rel_id WHERE r.owner_id=? OR r.walker_id=?`, uid, uid) };
     },
   };
+  return Object.assign(service, extendMarket(service, now, clock => svc(db, clock)));
 }
