@@ -21,6 +21,17 @@ const post = async (server, method, args = [], token = '', extra = {}, bodyExtra
   return { status: response.status, body: JSON.parse(response.body) };
 };
 
+test('HTTP 이메일 가입과 로그인은 비밀번호를 노출하지 않고 자기 세션만 발급',async t=>{
+ const x=start('secret');t.after(x.stop);const password='HTTP-password-test-2026';
+ const signed=await post(x.server,'signupPassword',['test@example.com',password,'owner','회원']);
+ assert.equal(signed.status,200);assert.ok(signed.body.ok.token);assert.equal(signed.body.ok.accessCode,undefined);
+ const home=await post(x.server,'home',[],signed.body.ok.token);assert.equal(home.body.ok.user.email,'test@example.com');assert.equal(home.body.ok.user.setup_done,0);assert.ok(!JSON.stringify(home.body).includes(password));
+ assert.equal((await post(x.server,'loginPassword',['test@example.com','incorrect-password'])).status,401);
+ const logged=await post(x.server,'loginPassword',['TEST@example.com',password]);assert.equal(logged.body.ok.id,signed.body.ok.id);
+ assert.equal((await post(x.server,'adminList',[],logged.body.ok.token)).status,403);
+ assert.equal((await post(x.server,'signupPassword',['new@example.com',password,'admin','운영자'])).body.code,'BAD_ROLE');
+});
+
 test('HTTP 빠른 시연은 독립 공간을 만들고 실제 관리자 권한과 다른 공간 선택을 차단',async t=>{
  const x=start('secret',()=>Date.parse('2026-12-03T10:00:00+09:00'));t.after(x.stop);
  const a=(await post(x.server,'startDemo',['owner'])).body.ok;
@@ -33,7 +44,7 @@ test('HTTP 빠른 시연은 독립 공간을 만들고 실제 관리자 권한�
  assert.equal((await post(x.server,'myRequests')).status,401);
  assert.equal((await post(x.server,'adminList',[],a.token)).status,403);
  assert.equal((await post(x.server,'appPolicy')).body.ok.real_payments,false);
- const home=await request(x.server,'GET','/');assert.match(home.body,/내 역할로 바로 체험/);
+ const home=await request(x.server,'GET','/');assert.match(home.body,/게스트로 체험/);assert.match(home.body,/이메일로 로그인/);
  const classic=await request(x.server,'GET','/classic');assert.match(classic.body,/기존 계정 관리/);
 });
 

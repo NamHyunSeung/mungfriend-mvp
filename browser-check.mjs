@@ -109,18 +109,18 @@ async function signup(role, name) {
   await as(null);
   if (role === '보호자') await shot('가입');
   await fill('이름 또는 별명 (20자 이내)', name);
+  const email=(role==='보호자'?'owner':'walker')+'@browser-test.example',password='Browser-test-password-2026';await fill('가입 이메일',email);await fill('비밀번호 · 12~128자',password);
   await click(role + '로 시작');
-  const u = await ev(`({id:uid,token:tok,code:fresh&&fresh.code})`);
+  const u = await ev(`({id:uid,token:tok})`);
   await fill('활동 지역 (예: 강남구)', '강남구');
   await fill('선호 시간 (예: 평일 저녁)', '평일 저녁');
   if (role === '산책 친구') await fill('반려견 산책 경험', '3년');
   await ev(`document.querySelectorAll('#v input[type=checkbox]').forEach(c=>c.checked=true)`);
   if (role === '보호자') await shot('기본설정');
   await click('설정 완료');
-  if (role === '보호자') await shot('접근코드');
-  log(`  ${role} #${u.id} 가입, 코드 ${u.code ? '받음' : '없음'}`);
-  if (!u.code) throw new Error('접근 코드 표시 안 됨');
-  return u;
+  if (role === '보호자') await shot('이메일가입_완료');
+  log(`  ${role} #${u.id} 이메일 가입`);
+  return {...u,email,password};
 }
 
 async function main() {
@@ -243,12 +243,12 @@ async function main() {
   await as(owner); await tabTo('일정'); await click('반려견 인수 완료');
   await tabTo('MY'); await see('단독 산책'); await shot('단독산책_완료');
 
-  log('12. 로그아웃 → 번호+접근 코드로 재로그인');
+  log('12. 로그아웃 → 이메일·비밀번호로 재로그인');
   await tabTo('MY');
   await shot('MY');
   await click('로그아웃', false);
-  await fill('예: 3', owner.id);
-  await fill('가입 때 받은 접근 코드', owner.code);
+  await fill('로그인 이메일',owner.email);
+  await fill('로그인 비밀번호',owner.password);
   await click('다시 들어오기');
   await until(`[...$('nav').children].some(b=>b.textContent=='홈')`, '재로그인 후 홈');
   await shot('홈_재로그인');

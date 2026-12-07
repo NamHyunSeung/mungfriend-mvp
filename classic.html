@@ -88,12 +88,12 @@ nav button{min-width:0;min-height:48px;line-height:1.5;flex:1 1 0;overflow-wrap:
 <div id=toast role=status aria-live=polite></div><nav id=nav></nav>
 <script>
 const $=id=>document.getElementById(id),isAdmin=location.pathname=='/admin';
-let tok=localStorage.token||'',uid=tok?(+localStorage.uid||0):0,adm=isAdmin?(sessionStorage.adm||''):'',tab='',rf=null,rt='',rc='',seq=0,tt,fresh=null,issued=null;
+let tok=localStorage.token||'',uid=tok?(+localStorage.uid||0):0,adm=isAdmin?(sessionStorage.adm||''):'',tab='',rf=null,rt='',rc='',seq=0,tt,issued=null;
 // 시연용 계정 전환: 이 브라우저에서 들어왔던 계정 기억 (본인 기기 전용)
 const accts=()=>{try{return JSON.parse(localStorage.accts||'[]')}catch{return[]}};
 const saveAcct=a=>localStorage.accts=JSON.stringify([a,...accts().filter(x=>x.id!=a.id)].slice(0,8));
 const dropAcct=id=>localStorage.accts=JSON.stringify(accts().filter(x=>x.id!=id));
-const signOut=()=>{uid=0;tok='';rf=null;fresh=null;localStorage.removeItem('uid');localStorage.removeItem('token')};
+const signOut=()=>{uid=0;tok='';rf=null;localStorage.removeItem('uid');localStorage.removeItem('token');localStorage.removeItem('mf_session')};
 
 // 상태코드 → 한국어
 const L={meet_pending:'첫 만남 전',confirmation_pending:'첫 만남 후 확인',active_accompanied:'동행 산책 중',paused_incident:'신고로 일시정지',ended:'종료됨',blocked:'차단됨',
@@ -113,7 +113,7 @@ const E={BAD_NAME:'이름을 1~20자로 적어주세요',BAD_ROLE:'역할을 다
   REL_STATE:'지금 관계 단계에서는 할 수 없어요',BAD_TIME:'지금 이후의 시간으로 골라주세요',CONFLICT:'그 시간에 이미 다른 일정이 있어요. 다른 시간을 골라주세요',
   NO_BOOKING:'일정을 찾을 수 없어요',SELF_ACCEPT:'내가 낸 제안은 상대가 수락해야 해요',RESCHED_PENDING:'이미 응답을 기다리는 변경 제안이 있어요',NO_RESCHED:'변경 제안을 찾을 수 없어요',
   NO_REL:'관계를 찾을 수 없어요',BAD_TARGET:'자기 자신은 차단할 수 없어요',BAD_URGENCY:'신고 종류를 골라주세요',NO_REPORT:'신고를 찾을 수 없어요',ACTIVE_BOOKING:'진행 중이거나 완료 확인 중인 산책을 먼저 마쳐주세요',
-  AUTH_REQUIRED:'다시 로그인해주세요',AUTH_INVALID:'번호 또는 접근 코드가 올바르지 않아요',
+  AUTH_REQUIRED:'다시 로그인해주세요',AUTH_INVALID:'이메일 또는 비밀번호가 올바르지 않아요',
   NOT_ADMIN:'운영자 키가 맞지 않아요',INTERNAL:'서버 오류예요. 잠시 후 다시 시도해주세요'};
 const LOCK='처음 1~2회는 함께 걸어요. 양측이 동의하면 단독 산책으로 이어집니다.';
 const SAFE='위급하면 112·119 또는 가까운 동물병원에 먼저 연락하세요. 관계 탭에서 사고를 신고하고 일정 탭에서 미도착을 접수할 수 있어요. 이 MVP는 시연용 인증을 사용하며 보험·결제와 실시간 구조는 제공하지 않아요.';
@@ -132,7 +132,7 @@ const fmt=ms=>new Date(ms).toLocaleString('ko-KR',{month:'numeric',day:'numeric'
 const span=(s,e)=>fmt(s)+' ~ '+new Date(e).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
 const loc=ms=>new Date(ms-new Date(ms).getTimezoneOffset()*6e4).toISOString().slice(0,16);
 const tr=m=>m.replace(/\b[a-z_]+\b/g,w=>L[w]||w); // 알림 속 상태코드 번역
-const why=e=>E[e?.code]||e?.msg||'연결에 문제가 있어요. 다시 시도해주세요';
+Object.assign(E,{BAD_EMAIL:'올바른 이메일을 입력해주세요',BAD_PASSWORD:'비밀번호는 12~128자로 입력해주세요',EMAIL_IN_USE:'이미 가입한 이메일이에요',AUTH_THROTTLED:'시도가 많아요. 15분 후 다시 시도해주세요',AUTH_BUSY:'잠시 후 다시 시도해주세요'});const why=e=>E[e?.code]||e?.msg||'연결에 문제가 있어요. 다시 시도해주세요';
 const toast=(msg,bad)=>{const t=$('toast');t.textContent=msg;t.className='show'+(bad?' bad':'');clearTimeout(tt);tt=setTimeout(()=>t.className='',3500)};
 
 const api=async(m,...args)=>{const headers={'content-type':'application/json'};if(tok)headers.authorization='Bearer '+tok;if(isAdmin&&adm)headers['x-admin']=adm;
@@ -176,19 +176,19 @@ async function render(){
 let pf={};
 async function loginView(){
   const nm=el('input',{placeholder:'이름 또는 별명 (20자 이내)',maxLength:20});
-  const no=el('input',{type:'number',placeholder:'예: 3',min:1,inputMode:'numeric'}),code=el('input',{type:'password',placeholder:'가입 때 받은 접근 코드'});
+  const email=el('input',{type:'email',placeholder:'가입 이메일',autocomplete:'email'}),password=el('input',{type:'password',placeholder:'비밀번호 · 12~128자',autocomplete:'new-password',maxLength:128});const loginEmail=el('input',{type:'email',placeholder:'로그인 이메일',autocomplete:'email'}),loginPassword=el('input',{type:'password',placeholder:'로그인 비밀번호',autocomplete:'current-password',maxLength:128});
   const pub=await api('publicListings',pf.rg||null,pf.at||null);
   const frg=el('input',{placeholder:'지역 (정확히 일치)',value:pf.rg||'','aria-label':'지역 필터'}),fat=el('input',{placeholder:'시간 (예: 저녁)',value:pf.at||'','aria-label':'시간 필터'});
-  const start=role=>act(L[role]+'로 시작',async()=>{const r=await api('signup',role,nm.value);uid=r.id;tok=r.token;fresh={id:r.id,code:r.accessCode};localStorage.uid=uid;localStorage.token=tok;tab='홈';return r},{ok:r=>`가입 완료! 내 번호는 #${r.id}`});
+  const start=role=>act(L[role]+'로 시작',async()=>{const r=await api('signupPassword',email.value,password.value,role,nm.value);uid=r.id;tok=r.token;localStorage.uid=uid;localStorage.token=tok;localStorage.mf_session=JSON.stringify({id:uid,token:tok});tab='홈';return r},{ok:r=>`가입 완료! 내 번호는 #${r.id}`});
   const rec=accts();
   return [rec.length?[h2('최근 계정'),sub('이 브라우저에서 들어왔던 계정이에요. 누르면 바로 전환돼요.'),
       rec.map(a=>act(`${nameOf(a.name,a.id)} · ${L[a.role]} #${a.id}`,()=>{uid=a.id;tok=a.token;localStorage.uid=uid;localStorage.token=tok;tab='홈'},{cls:'ghost',ok:`${nameOf(a.name,a.id)} 계정으로 전환했어요`}))]:null,
     el('section',{class:'hero'},el('h1',{},'함께 익숙해지고,\n안심하고 맡기는 산책.'),el('p',{},'우리 강아지를 아는 동네 산책 친구. 처음에는 함께 걷고, 준비가 되면 믿고 맡겨보세요.'),el('div',{class:'route'},...['친구 찾기','1~2회 동행','단독 산책'].map((t,i)=>el('span',{class:i===2?'current':''},t)))),
-    el('div',{class:'note'},'이 접근 코드는 시연용 로그인 수단이며 실제 본인확인·성인인증이 아니에요. 가입 후 개인정보 동의와 안전교육 확인을 마쳐야 매칭을 쓸 수 있어요.'),
-    el('label',{},'이름',nm),start('owner'),start('walker'),el('div',{class:'lock'},LOCK),
+    el('div',{class:'note'},'이메일과 비밀번호로 가입하세요. 실제 본인확인·성인인증과는 별개이며, 매칭 전 기본 설정을 마쳐야 해요.'),
+    el('label',{},'이름',nm),el('label',{},'이메일',email),el('label',{},'비밀번호',password),start('owner'),start('walker'),el('div',{class:'lock'},LOCK),
     h2('공개 모집 둘러보기'),sub('장소·연락처는 신청이 수락된 뒤에만 보여요.'),el('div',{class:'filters'},frg,fat,el('button',{class:'ghost',onclick:()=>{pf={rg:frg.value.trim(),at:fat.value.trim()};render()}},'필터 적용')),pub.length?pub.map(l=>row(el('b',{},l.name),sub(`${l.region||'지역 미정'} · ${l.available_time}`),sub(`조건 ${l.conditions} · 행동 ${l.behavior} · 안전 ${l.safety} · 남은 자리 ${l.remaining}`))):sub('현재 공개된 모집이 없어요'),
-    h2('이미 가입했어요'),el('label',{},'내 번호',no),el('label',{},'접근 코드',code),
-    act('다시 들어오기',async()=>{const r=await api('login',+no.value,code.value.trim());uid=r.id;tok=r.token;localStorage.uid=uid;localStorage.token=tok;tab='홈'},{ok:'다시 오신 걸 환영해요'})];
+    h2('이미 가입했어요'),el('label',{},'이메일',loginEmail),el('label',{},'비밀번호',loginPassword),
+    act('다시 들어오기',async()=>{const r=await api('loginPassword',loginEmail.value,loginPassword.value);uid=r.id;tok=r.token;localStorage.uid=uid;localStorage.token=tok;localStorage.mf_session=JSON.stringify({id:uid,token:tok});tab='홈'},{ok:'다시 오신 걸 환영해요'})];
 }
 
 const listingForm=d=>{const at=el('input',{placeholder:'가능 시간 (예: 평일 저녁)'}),cond=el('input',{placeholder:'참여 조건 (예: 성인·60분 동행)'}),cap=el('input',{type:'number',min:1,max:10,value:1,'aria-label':'모집 정원'});
@@ -199,7 +199,7 @@ const V={};
 V['홈']=async D=>{
   const{me,owner}=D,[ns,apps,rq,mine]=await Promise.all([api('notifs'),api('apps'),api('resched'),owner?api('myListings'):[]]);
   const un=ns.filter(x=>!x.read).length;
-  return [fresh&&el('div',{class:'note'},h2('접근 코드를 지금 저장하세요'),el('p',{},`내 번호 #${fresh.id}`),el('p',{},el('b',{},fresh.code)),sub('이 코드는 다시 로그인할 때 필요하며 실제 본인확인 수단이 아니에요.'),el('button',{class:'ghost',onclick:()=>{fresh=null;render()}},'저장했어요')),
+  return [
     el('section',{class:'hero'},el('h1',{},owner?'오늘의 산책,\n믿을 수 있는 친구에게.':'익숙한 발걸음에\n좋은 친구가 되어주세요.'),el('p',{},owner?'함께 적응하고, 준비가 되면 단독 산책을 맡겨보세요.':'처음엔 보호자와 함께, 익숙해지면 강아지와 둘이 걸어요.')),
     el('div',{class:'overview'},...[['함께하는 관계',D.h.rels.filter(r=>!['ended','blocked'].includes(r.status)).length],['단독 산책 가능',D.h.rels.filter(r=>r.status=='active_solo').length],['완료한 산책',D.h.bookings.filter(b=>b.status=='completed').length]].map(([t,n])=>el('div',{},el('strong',{},n),el('span',{},t)))),
     todo(D,apps,rq,mine),el('div',{class:'lock'},LOCK),
@@ -352,7 +352,7 @@ V['MY']=async D=>{
   const nm=el('input',{value:me.name||'',maxLength:20}),rg=el('input',{value:me.region||'',placeholder:'예: 강남구'}),tm=el('input',{value:me.time||'',placeholder:'예: 평일 저녁'}),ex=owner?null:el('input',{value:me.experience||'',placeholder:'반려견 산책 경험'});
   const rn=id=>{const r=D.rel[id];return r?(owner?nameOf(r.walker_name,r.walker_id):nameOf(r.owner_name,r.owner_id)):'관계 #'+id};
   return [h2('프로필'),row(el('div',{},el('b',{},nameOf(me.name,me.id)),badge(me.role),badge(me.status,me.status=='active'?'go':'bad')),
-      el('div',{},'내 번호 ',el('b',{},'#'+me.id),el('span',{class:'sub'},' — 다시 로그인할 때 번호와 가입 시 접근 코드가 필요해요')),
+      el('div',{},'내 번호 ',el('b',{},'#'+me.id),el('span',{class:'sub'},' — 다시 로그인할 때 이메일과 비밀번호를 사용하세요')),
       el('label',{},'이름',nm),el('label',{},'활동 지역',rg),el('label',{},'선호 시간',tm),ex&&el('label',{},'산책 경험',ex),
       act('저장',()=>api('setProfile',rg.value.trim()||null,tm.value.trim()||null,nm.value.trim()||null,ex?ex.value.trim()||null:null),{ok:'프로필을 저장했어요'}),sub('필수 지역·시간·경험을 지우면 신규 신청과 예약이 다시 잠겨요.')),
     owner&&h.dogs.length&&[h2('강아지 정보 수정'),h.dogs.map(d=>{const n=el('input',{value:d.name,maxLength:20}),bh=el('input',{value:d.behavior||'',placeholder:'행동 특성'}),hl=el('input',{value:d.health||'',placeholder:'건강 정보'}),sf=el('input',{value:d.safety||'',placeholder:'안전 주의사항'});
@@ -362,7 +362,7 @@ V['MY']=async D=>{
     !(ac.bookings.length+ac.reports.length)&&sub('아직 활동 내역이 없어요'),
     h2('🛟 안전센터'),el('p',{},SAFE),
     h2('계정'),act('계정 전환',signOut,{cls:'ghost',ok:'전환할 계정을 골라주세요'}),
-    act('로그아웃',async()=>{await api('logout');dropAcct(uid);signOut()},{cls:'ghost',confirm:`로그아웃할까요? 다시 들어오려면 내 번호 #${me.id}와 접근 코드가 필요해요.`,ok:'로그아웃했어요'}),
+    act('로그아웃',async()=>{await api('logout');dropAcct(uid);signOut()},{cls:'ghost',confirm:'로그아웃할까요? 이메일과 비밀번호로 다시 로그인할 수 있어요.',ok:'로그아웃했어요'}),
     act('회원 탈퇴',async()=>{await api('withdrawAccount');dropAcct(uid);signOut()},{cls:'danger',confirm:'탈퇴하면 공고·관계·예정 일정이 종료되고 다시 로그인할 수 없어요. 기록 보존 정책에 따라 기존 활동 기록은 남습니다. 탈퇴할까요?',ok:'탈퇴 처리했어요'})];
 };
 
@@ -384,7 +384,7 @@ async function adminView(){
     h2('공고'),a.listings.length?a.listings.map(l=>row(el('div',{},`공고 #${l.id} · ${l.dog_name} · 보호자 ${l.owner_name||'-'}`,badge(l.status)),sub(`${l.available_time} · 조건 ${l.conditions}`))):sub('없음'),
     h2('일정'),a.bookings.length?a.bookings.map(b=>row(el('div',{},`일정 #${b.id} · 관계 #${b.rel_id} · ${L[b.kind]||b.kind}`,badge(b.status)),sub(span(b.start_at,b.end_at)))):sub('없음'),
     h2('사용자'),a.users.map(u=>{const why=el('input',{placeholder:'상태 변경 사유 (필수)',maxLength:500});return row(el('div',{},`${nameOf(u.name,u.id)} #${u.id}`,badge(u.role),badge(u.status,u.status=='active'?'':'bad')),u.region&&sub(u.region),sub('검증: '+(u.verification_status=='demo_unverified'?'시연용 · 실제 본인확인 아님':(u.verification_status||'-'))),
-      act('접근 코드 재발급',async()=>{const code=await api('resetAccess',u.id);issued={id:u.id,code};return code},{cls:'ghost',confirm:`${nameOf(u.name,u.id)}님의 접근 코드를 재발급할까요? 기존 로그인은 모두 해제돼요.`,ok:'새 접근 코드를 발급했어요'}),
+      u.login_method==='password'?sub('이메일·비밀번호 계정'):act('접근 코드 재발급',async()=>{const code=await api('resetAccess',u.id);issued={id:u.id,code};return code},{cls:'ghost',confirm:`${nameOf(u.name,u.id)}님의 접근 코드를 재발급할까요? 기존 로그인은 모두 해제돼요.`,ok:'새 접근 코드를 발급했어요'}),
       el('label',{},'상태 변경 사유',why),u.status!='suspended'&&act('정지',()=>api('setUserStatus',u.id,'suspended',why.value),{cls:'danger',confirm:`${nameOf(u.name,u.id)}님 계정을 정지할까요?`,ok:'정지했어요'}),
       u.status!='active'&&act('활성화',()=>api('setUserStatus',u.id,'active',why.value),{cls:'ghost',ok:'활성화했어요'}))})];
 }

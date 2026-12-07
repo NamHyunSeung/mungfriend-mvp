@@ -29,13 +29,14 @@ export function createServer({ db = openDb(process.env.DB || 'mvp.db'), adminKey
       const b = Buffer.isBuffer(c) ? c : Buffer.from(c); // 문자열 청크도 바이트로 셈(한글 3바이트)
       bytes += b.length; chunks.push(b);
       if (bytes > 65536) { big = true; chunks.length = 0; send(res, 413, { code: 'TOO_LARGE' }); req.resume(); }
-    }).on('end', () => {
+    }).on('end', async () => {
       if (big) return;
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
         const m = path.slice(5), { args = [] } = raw ? JSON.parse(raw) : {};
         let out;
-        if (m === 'startDemo') out=s.startDemo(...args);
+        if (m === 'signupPassword'||m==='loginPassword') out=await s[m](...args);
+        else if (m === 'startDemo') out=s.startDemo(...args);
         else if (m === 'appPolicy') out=s.appPolicy();
         else if (m === 'signup') {
           const id = s.signup(...args), credentials = s.createCredentials(id);
@@ -56,7 +57,7 @@ export function createServer({ db = openDb(process.env.DB || 'mvp.db'), adminKey
         }
         send(res, 200, { ok: out ?? null });
       } catch (e) {
-        const status = ['AUTH_REQUIRED', 'AUTH_INVALID'].includes(e.code) ? 401 : e.code ? 400 : 500;
+        const status = ['AUTH_BUSY','AUTH_THROTTLED'].includes(e.code)?429:['AUTH_REQUIRED', 'AUTH_INVALID'].includes(e.code) ? 401 : e.code ? 400 : 500;
         send(res, status, { code: e.code || 'INTERNAL', msg: e.message });
       }
     });

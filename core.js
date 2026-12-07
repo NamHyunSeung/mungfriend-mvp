@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { marketSchema, extendMarket } from './market.js';
 import { prepareWalkReport } from './walk-report.js';
+import { passwordAuth } from './password-auth.js';
 
 export const APP_TTL_MS = 72 * 3600e3;     // 신청 무응답 만료
 export const RESCHED_TTL_MS = 24 * 3600e3; // 변경 제안 만료 (ponytail: 임의 시안값)
@@ -24,6 +25,7 @@ export function openDb(path = ':memory:') {
   CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INT, actor INT, action TEXT, detail TEXT);
   CREATE TABLE IF NOT EXISTS notifs(id INTEGER PRIMARY KEY, uid INT, at INT, msg TEXT, read INT DEFAULT 0);
   CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, uid INT, expires_at INT);
+  CREATE TABLE IF NOT EXISTS password_accounts(uid INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,password_hash TEXT NOT NULL);
   `);
   marketSchema(db);
   const cols = table => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map(x => x.name));
@@ -118,7 +120,7 @@ export function svc(db, now = () => Date.now()) {
     run('DELETE FROM sessions WHERE uid=?', uid);
     return accessCode;
   };
-  const safeUser = u => { const { access_hash, ...safe } = u; return safe; };
+  const safeUser = u => { const { access_hash, ...safe } = u,account=one('SELECT email FROM password_accounts WHERE uid=?',u.id);return {...safe,login_method:account?'password':u.demo_space?'guest':'legacy',...(account?{email:account.email}:{})}; };
   // 모든 상태 전이는 개별 감사 로그를 남김 (연쇄 전이 포함)
   const tr = (actor, table, id, from, to, reason) => { run(`UPDATE ${table} SET status=? WHERE id=?`, to, id); log(actor, 'transition', { entity: table, id, from, to, reason }); };
   const cancelBk = (actor, b, reason, to = 'cancelled') => {
@@ -145,6 +147,7 @@ export function svc(db, now = () => Date.now()) {
     },
     login(uid, accessCode) {
       expireSessions();
+      if(one('SELECT uid FROM password_accounts WHERE uid=?',uid))deny('AUTH_INVALID');
       const u = one('SELECT * FROM users WHERE id=?', uid), expected = hash(accessCode ?? '');
       if (!u || u.status === 'withdrawn' || !sameHash(u.access_hash, expected)) deny('AUTH_INVALID');
       return session(uid);
@@ -160,7 +163,7 @@ export function svc(db, now = () => Date.now()) {
     logout(token) { if (token) run('DELETE FROM sessions WHERE token_hash=?', hash(token)); },
     expireSessions,
     resetAccess(admin, uid) {
-      return tx(() => { const accessCode = rotateAccess(uid); log(admin, 'access_reset', { uid }); return accessCode; });
+      return tx(() => { if(one('SELECT uid FROM password_accounts WHERE uid=?',uid))deny('PASSWORD_ACCOUNT');const accessCode = rotateAccess(uid); log(admin, 'access_reset', { uid }); return accessCode; });
     },
     completeSetup(uid, region, time, experience, consent, safetyDone) {
       const u = user(uid), rg = text(region), tm = text(time);
@@ -617,5 +620,5 @@ export function svc(db, now = () => Date.now()) {
         FROM bookings b JOIN rels r ON r.id=b.rel_id WHERE r.owner_id=? OR r.walker_id=?`, uid, uid) };
     },
   };
-  return Object.assign(service, extendMarket(service, now, clock => svc(db, clock)));
+  return Object.assign(service, extendMarket(service, now, clock => svc(db, clock)),passwordAuth(service,session,now));
 }
