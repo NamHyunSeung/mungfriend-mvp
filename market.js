@@ -13,6 +13,7 @@ const monthWindow = ms => { const d=new Date(ms+KST); return [Date.UTC(d.getUTCF
 export function marketSchema(db) {
   const add = (t,n,type) => { if(!db.prepare(`PRAGMA table_info(${t})`).all().some(c=>c.name===n))db.exec(`ALTER TABLE ${t} ADD COLUMN ${n} ${type}`); };
   add('users','demo_space','TEXT'); add('dogs','size',"TEXT DEFAULT 'small'"); add('dogs','running_ok','INT DEFAULT 0'); add('bookings','request_id','INT');
+  add('bookings','walk_report_json','TEXT');add('bookings','started_at','INT');add('bookings','returned_at','INT');
   db.exec(`
     CREATE TABLE IF NOT EXISTS walk_requests(id INTEGER PRIMARY KEY,owner_id INT NOT NULL,dog_id INT NOT NULL,region TEXT NOT NULL,neighborhood TEXT NOT NULL,start_at INT NOT NULL,end_at INT NOT NULL,kind TEXT NOT NULL,activity TEXT NOT NULL,public_place TEXT NOT NULL,note TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'open',created_at INT NOT NULL,first_applied_at INT,booking_id INT,rematch_count INT NOT NULL DEFAULT 0,demo_space TEXT);
     CREATE TABLE IF NOT EXISTS request_apps(id INTEGER PRIMARY KEY,request_id INT NOT NULL,walker_id INT NOT NULL,status TEXT NOT NULL DEFAULT 'submitted',applied_at INT NOT NULL,selected_at INT,booking_id INT,run_consent INT NOT NULL DEFAULT 0,UNIQUE(request_id,walker_id));
@@ -114,10 +115,11 @@ export function extendMarket(s, now, atTime) {
     },
     myRequests(uid) {
       sync();s.user(uid);
-      return all(`SELECT DISTINCT r.*,d.name,d.size,b.status booking_status,b.walk_report,w.name walker_name FROM walk_requests r JOIN dogs d ON d.id=r.dog_id LEFT JOIN bookings b ON b.id=r.booking_id LEFT JOIN rels rel ON rel.id=b.rel_id LEFT JOIN users w ON w.id=rel.walker_id WHERE r.owner_id=? OR EXISTS(SELECT 1 FROM request_apps a WHERE a.request_id=r.id AND a.walker_id=?) ORDER BY r.start_at`,uid,uid).map(r=>{
+      return all(`SELECT DISTINCT r.*,d.name,d.size,b.status booking_status,b.walk_report,b.walk_report_json,b.started_at,b.returned_at,w.name walker_name FROM walk_requests r JOIN dogs d ON d.id=r.dog_id LEFT JOIN bookings b ON b.id=r.booking_id LEFT JOIN rels rel ON rel.id=b.rel_id LEFT JOIN users w ON w.id=rel.walker_id WHERE r.owner_id=? OR EXISTS(SELECT 1 FROM request_apps a WHERE a.request_id=r.id AND a.walker_id=?) ORDER BY r.start_at`,uid,uid).map(r=>{
         const isOwner=r.owner_id===uid;
-        const candidates=all(`SELECT a.id,a.status,a.applied_at,a.selected_at,a.walker_id,u.name,u.region,u.time,u.experience FROM request_apps a JOIN users u ON u.id=a.walker_id WHERE a.request_id=? ${isOwner?'':'AND a.walker_id=?'} ORDER BY a.applied_at`,r.id,...(isOwner?[]:[uid]));
-        return {...r,public_place:isOwner||candidates.some(a=>a.status==='selected')?r.public_place:null,candidates};
+        const candidates=all(`SELECT a.id,a.status,a.applied_at,a.selected_at,a.walker_id,u.name,u.region,u.time,u.experience,u.safety_done,(SELECT COUNT(*) FROM bookings b JOIN rels rel ON rel.id=b.rel_id WHERE rel.walker_id=a.walker_id AND rel.dog_id=? AND b.status='completed') together_count FROM request_apps a JOIN users u ON u.id=a.walker_id WHERE a.request_id=? ${isOwner?'':'AND a.walker_id=?'} ORDER BY a.applied_at`,r.dog_id,r.id,...(isOwner?[]:[uid]));
+        const party=isOwner||candidates.some(a=>a.status==='selected');
+        return {...r,public_place:party?r.public_place:null,walk_report:party?r.walk_report:null,walk_report_json:party?r.walk_report_json:null,started_at:party?r.started_at:null,returned_at:party?r.returned_at:null,candidates};
       });
     },
     applyRequest(uid,requestId,runConsent=false) {
@@ -220,7 +222,7 @@ export function extendMarket(s, now, atTime) {
         if(!space){
           ticket=randomBytes(32).toString('base64url');const id=randomBytes(12).toString('hex');
           const owner=s.signup('owner','김민지'),walker=s.signup('walker','이수연'),walker2=s.signup('walker','박정호');
-          for(const uid of [owner,walker,walker2]){run('UPDATE users SET demo_space=? WHERE id=?',id,uid);s.completeSetup(uid,'노원구','평일 저녁',uid===owner?null:'반려견 산책 경험 3년',true,true);}
+          for(const uid of [owner,walker,walker2]){run('UPDATE users SET demo_space=? WHERE id=?',id,uid);s.completeSetup(uid,'노원구',uid===walker2?'평일 저녁 18~21시':'평일 저녁 18~20시',uid===owner?null:uid===walker?'소형견 돌봄 3년 · 낯가리는 반려견과 천천히 걷는 산책을 선호해요.':'중형견 산책 2년 · 공원 산책과 활동적인 반려견에 익숙해요.',true,true);}
           const week=weekStart(now())+7*DAY;
           run('INSERT INTO demo_spaces(token_hash,id,owner_uid,walker_uid,walker2_uid,week_start,created_at) VALUES(?,?,?,?,?,?,?)',digest(ticket),id,owner,walker,walker2,week,now());
           const dog=s.registerDog(owner,'콩이','사람을 좋아하고 천천히 걸어요','특이사항 없음','하네스와 이중 리드줄 필수');s.reviewDog(0,dog,'listed','시연용 반려견');

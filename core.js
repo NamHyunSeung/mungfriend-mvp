@@ -2,6 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { marketSchema, extendMarket } from './market.js';
+import { prepareWalkReport } from './walk-report.js';
 
 export const APP_TTL_MS = 72 * 3600e3;     // 신청 무응답 만료
 export const RESCHED_TTL_MS = 24 * 3600e3; // 변경 제안 만료 (ponytail: 임의 시안값)
@@ -399,6 +400,7 @@ export function svc(db, now = () => Date.now()) {
         if ((b.kind === 'first' && r.status !== 'meet_pending') || (b.kind === 'regular' && !['active_accompanied', 'active_solo'].includes(r.status))) deny('REL_STATE');
         if (b.kind === 'solo' && (uid !== r.walker_id || !b.handoff_owner || !b.handoff_walker)) deny('HANDOFF_REQUIRED');
         if (b.status !== 'accepted') deny('BAD_STATE'); if (now() < b.start_at || now() >= b.end_at) deny('BAD_TIME');
+        run('UPDATE bookings SET started_at=? WHERE id=?',now(),bid);
         tr(uid, 'bookings', bid, b.status, 'ongoing', 'start'); log(uid, 'booking_start', { bid }); notify(other(r, uid), `일정 #${bid} 산책 시작`);
       });
     },
@@ -408,9 +410,10 @@ export function svc(db, now = () => Date.now()) {
         if (b.status !== 'ongoing') deny('BAD_STATE');
         if (b.kind === 'solo') {
           if (uid !== r.walker_id) deny('NOT_WALKER');
-          run('UPDATE bookings SET walk_report=? WHERE id=?', text(report, 'REPORT_REQUIRED', 1000), bid);
+          const prepared=prepareWalkReport(report);
+          run('UPDATE bookings SET walk_report=?,walk_report_json=? WHERE id=?', prepared.text,prepared.json,bid);
         }
-        run('UPDATE bookings SET ok_owner=0, ok_walker=0 WHERE id=?', bid); tr(uid, 'bookings', bid, b.status, 'completion_pending', 'end'); log(uid, 'booking_end', { bid }); notify(other(r, uid), `일정 #${bid} 종료 확인 필요`);
+        run('UPDATE bookings SET ok_owner=0, ok_walker=0,returned_at=? WHERE id=?',now(),bid); tr(uid, 'bookings', bid, b.status, 'completion_pending', 'end'); log(uid, 'booking_end', { bid }); notify(other(r, uid), `일정 #${bid} 종료 확인 필요`);
       });
     },
     // 양측 확인 일치 → completed. 불일치(부인) → disputed. first 완료 시 관계 confirmation_pending.
@@ -610,7 +613,7 @@ export function svc(db, now = () => Date.now()) {
     home(uid) { // 재방문 시 기존 정보 조회 (새 레코드 생성 없음)
       return { user: safeUser(user(uid)), dogs: all('SELECT * FROM dogs WHERE owner_id=?', uid), rels: all(`SELECT r.*, o.name owner_name, w.name walker_name, (SELECT COUNT(*) FROM bookings WHERE rel_id=r.id AND kind IN ('first','regular') AND status='completed') accompanied_count, (SELECT name FROM dogs WHERE id=r.dog_id) dogs
         FROM rels r JOIN users o ON o.id=r.owner_id JOIN users w ON w.id=r.walker_id WHERE r.owner_id=? OR r.walker_id=?`, uid, uid), bookings: all(`SELECT b.id,b.rel_id,b.kind,b.start_at,b.end_at,b.status,b.proposer,b.ok_owner,b.ok_walker,
-        b.handoff_owner,b.handoff_walker,b.walk_report, CASE WHEN b.status IN ('accepted','ongoing','completion_pending','completed','no_show_reported','incident','disputed') THEN b.public_place ELSE NULL END public_place
+        b.handoff_owner,b.handoff_walker,b.walk_report,b.walk_report_json,b.started_at,b.returned_at, CASE WHEN b.status IN ('accepted','ongoing','completion_pending','completed','no_show_reported','incident','disputed') THEN b.public_place ELSE NULL END public_place
         FROM bookings b JOIN rels r ON r.id=b.rel_id WHERE r.owner_id=? OR r.walker_id=?`, uid, uid) };
     },
   };

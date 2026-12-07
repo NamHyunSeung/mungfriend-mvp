@@ -6,6 +6,21 @@ const DAY=86400e3,H=3600e3;
 const error=(fn,expected)=>assert.throws(fn,e=>e.code===expected);
 function fixture(){let time=Date.parse('2026-12-03T10:00:00+09:00');const db=openDb(),s=svc(db,()=>time),owner=s.startDemo('owner'),walker=s.startDemo('walker',owner.ticket),walker2=s.startDemo('walker2',owner.ticket);return {s,db,owner,walker,walker2,get time(){return time},set time(t){time=t}};}
 const opts={kind:'solo',neighborhood:'중계동',place:'공원 입구',note:'안전한 산책'};
+test('구조화 리포트는 필수값을 검증하고 시작·귀가 기록과 함께 양측에 보존',()=>{
+ const x=fixture(),{s,owner,walker}=x,{first}=candidate(x),bid=s.selectRequest(owner.id,first.id);
+ s.demoAction(owner.id,bid,'handoff');s.demoAction(walker.id,bid,'handoff');s.demoAction(walker.id,bid,'start');
+ const before=s.home(owner.id).bookings.find(b=>b.id===bid);assert.ok(before.started_at);assert.equal(before.returned_at,null);
+ for(const report of [{minutes:0,bowel:'1회',condition:'좋음'},{minutes:30,bowel:'',condition:'좋음'},{minutes:30,bowel:'1회',condition:'좋음',note:'x'.repeat(601)}]){
+  error(()=>s.demoAction(walker.id,bid,'return',report),'REPORT_REQUIRED');assert.equal(s.one('SELECT status FROM bookings WHERE id=?',bid).status,'ongoing');
+ }
+ const report={minutes:35,bowel:'1회',condition:'평소와 같음',note:'공원 한 바퀴, 물을 마셨어요.'};
+ s.demoAction(walker.id,bid,'return',report);
+ const saved=s.home(owner.id).bookings.find(b=>b.id===bid);assert.deepEqual(JSON.parse(saved.walk_report_json),report);assert.ok(saved.returned_at>=saved.started_at);assert.match(saved.walk_report,/35분/);
+ const rejected=s.myRequests(x.walker2.id).find(r=>r.booking_id===bid);assert.equal(rejected.walk_report_json,null);assert.equal(rejected.walk_report,null);assert.equal(rejected.started_at,null);
+ s.confirmEnd(walker.id,bid,true);s.confirmEnd(owner.id,bid,true);
+ assert.equal(s.home(walker.id).bookings.find(b=>b.id===bid).status,'completed');
+ assert.deepEqual(JSON.parse(s.exportDemo(owner.id).requests.find(r=>r.booking_id===bid).walk_report_json),report);
+});
 test('일정 변경 수락 후 모집·주간 현황·재모집 시각을 함께 갱신하고 다른 요청과 충돌 차단',()=>{
  const x=fixture(),{s,owner}=x,{r,first}=candidate(x),bid=s.selectRequest(owner.id,first.id),walker=first.walker_id;
  const start=r.start_at+H;
