@@ -10,10 +10,7 @@ const scenario=String.raw`
   async function role(value){await ev('document.querySelector(\'select[aria-label="시연 역할"]\').value='+J(value)+';document.querySelector(\'select[aria-label="시연 역할"]\').dispatchEvent(new Event("change",{bubbles:true}))');await until('document.querySelector(\'select[aria-label="시연 역할"]\')?.value==='+J(value),'역할 '+value);await sleep(300);}
   async function nav(label){await tap(label);await sleep(200);}
   async function set(selector,value){await until('!!document.querySelector('+J(selector)+')','입력칸 '+selector);await ev('document.querySelector('+J(selector)+').value='+J(value)+';document.querySelector('+J(selector)+').dispatchEvent(new Event("input",{bubbles:true}));document.querySelector('+J(selector)+').dispatchEvent(new Event("change",{bubbles:true}))');}
-  log('1. 보호자와 산책 친구 시작 경로');await go('/');await see('보호자로 시연 시작');await see('산책 친구로 시연 시작');await shot('새_서비스소개');
-  await click('산책 친구로 시연 시작');await see('내 동네 산책 찾기');await until('session.role==="walker" && document.querySelectorAll(".demo-account-grid button").length===3 && document.querySelector(".demo-account-grid .current strong").textContent==="이수연"','산책 친구로 시작하고 세 계정 표시');
-  await nav('MY');await tap('로그아웃');await see('보호자로 시연 시작');
-  await click('보호자로 시연 시작');await see('1 / 3회 확정');await see('다음 주 산책 계획');await see('시연 계정');
+  log('1. 로그인 화면에서 단일 게스트 체험');await go('/');await shot('새_서비스소개');await tap('이메일로 로그인');await click('게스트로 둘러보기');await see('1 / 3회 확정');await see('다음 주 산책 계획');await see('시연 계정');
   await until('document.querySelectorAll(".demo-account-grid button").length===3 && document.querySelector(".demo-account-grid .current strong").textContent==="김민지"','세 계정과 현재 보호자');
   const ticket=await ev('session.ticket');for(const [name,roleName] of [['이수연','walker'],['박정호','walker2'],['김민지','owner']]){await ev('[...document.querySelectorAll(".demo-account-grid button")].find(b=>b.querySelector("strong").textContent==='+J(name)+').click()');await until('document.querySelector(".demo-account-grid .current strong").textContent==='+J(name),'계정 전환 '+name);if(await ev('session.role!=='+J(roleName)+' || session.ticket!=='+J(ticket)))throw new Error('계정 전환 시 같은 시연을 유지해야 합니다');}
   await shot('주3회_보호자홈');

@@ -17,9 +17,10 @@ export function createServer({ db = openDb(process.env.DB || 'mvp.db'), adminKey
 
   const server = http.createServer((req, res) => {
     const path = req.url.split('?')[0];
-    if (req.method === 'GET' && ['/', '/admin', '/classic'].includes(path)) {
+    if (req.method === 'GET' && ['/', '/admin', '/classic', '/demo', '/demo-phone'].includes(path)) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      return res.end(readFileSync(new URL(path==='/'?'./index.html':'./classic.html', import.meta.url)));
+      const page = path==='/demo'?'demo.html':path==='/'||path==='/demo-phone'?'index.html':'classic.html';
+      return res.end(readFileSync(new URL('./'+page, import.meta.url)));
     }
     if (req.method !== 'POST' || !path.startsWith('/api/')) return send(res, 404, { code: 'NO_METHOD' });
 

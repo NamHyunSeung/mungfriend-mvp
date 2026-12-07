@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0E5F50">
+<title>멍친구 · 두 폰 시연</title>
+<style>
+:root{--green:#0e5f50;--ink:#182d27;--line:#cbdad1;--mist:#f0f5f3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);font:16px/1.5 'Malgun Gothic',system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:20px}
+header,.phone-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:17px}
+header p{color:#496459;font-size:14px;margin-top:4px}
+.toolbar,.jump{display:flex;gap:8px;flex-wrap:wrap}
+button,a,select{font:inherit;min-height:42px}
+button,a{display:inline-flex;align-items:center;background:white;color:var(--green);border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:3px solid #61b8a0;outline-offset:3px}
+#status{color:#496459;font-size:14px;margin:12px 0}
+.phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.phone{min-width:0;padding:8px;border-radius:22px;background:var(--green);scroll-margin:10px}
+.phone-head{padding:4px 7px 8px;color:white}
+.phone-head select{max-width:100%;padding:4px 8px;border:0;border-radius:8px;background:white;color:var(--ink)}
+iframe{display:block;width:100%;height:clamp(500px,calc(100dvh - 155px),900px);border:0;border-radius:14px;background:white}
+.jump{display:none}
+@media(max-width:720px){main{padding:12px}.phones{grid-template-columns:1fr}.jump{display:flex;margin-top:12px}iframe{height:max(520px,calc(100dvh - 100px))}}
+</style>
+<main>
+ <header>
+  <div><h1>멍친구 두 폰 시연</h1><p>보호자와 산책 친구가 같은 산책을 각자 화면에서 진행해요.</p></div>
+  <div class="toolbar"><button type="button" id="restart">새 시연</button><a href="/">첫 화면</a></div>
+ </header>
+ <nav class="jump" aria-label="폰 바로가기"><a href="#primary">주폰으로</a><a href="#partner">상대폰으로</a></nav>
+ <p id="status" role="status">시연을 준비하고 있어요.</p>
+ <div class="phones">
+  <section id="primary" class="phone" tabindex="-1">
+   <div class="phone-head"><h2>주폰</h2><select aria-label="주폰 계정" disabled></select></div>
+   <iframe title="주폰 화면" src="/demo-phone"></iframe>
+  </section>
+  <section id="partner" class="phone" tabindex="-1">
+   <div class="phone-head"><h2>상대폰</h2><select aria-label="상대폰 계정" disabled></select></div>
+   <iframe title="상대폰 화면" src="/demo-phone"></iframe>
+  </section>
+ </div>
+</main>
+<script>
+const statusLine=document.querySelector('#status');
+const restart=document.querySelector('#restart');
+const phones=[...document.querySelectorAll('.phone')].map(panel=>({
+ panel,frame:panel.querySelector('iframe'),select:panel.querySelector('select'),account:null
+}));
+const walkerFirst=new URLSearchParams(location.search).get('role')==='walker';
+let accounts=[];
+let activeWalk=null;
+let starting=false;
+const accountLabel=account=>account.name+' · '+(account.role==='owner'?'보호자':'산책 친구');
+
+async function startAccount(role,ticket=null){
+ const response=await fetch('/api/startDemo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({args:[role,ticket]})});
+ const result=await response.json();
+ if(!response.ok||!result.ok)throw new Error('시연 계정을 준비할 수 없어요.');
+ return result.ok;
+}
+function connect(phone,account,walk=null){
+ const app=phone.frame.contentWindow.demoPhone;
+ if(!app)return;
+ if(phone.account?.id!==account.id){
+  phone.account=account;
+  app.connect(account,walk);
+ }else if(walk){
+  app.openWalk(walk);
+ }else{
+  app.refresh();
+ }
+ updateSelectors();
+}
+function updateSelectors(){
+ for(const phone of phones){
+  const other=phones.find(item=>item!==phone);
+  phone.select.replaceChildren(...accounts.map(account=>new Option(accountLabel(account),account.role)));
+  phone.select.value=phone.account?.role||'';
+  for(const option of phone.select.options)option.disabled=option.value===other.account?.role;
+  phone.select.disabled=starting||!phone.account;
+ }
+}
+function frameReady(frame){
+ if(frame.contentWindow.demoPhone)return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error('폰 화면을 불러오지 못했어요.')),10000);
+  frame.addEventListener('load',()=>{
+   clearTimeout(timer);
+   if(frame.contentWindow.demoPhone)resolve();
+   else reject(new Error('폰 화면을 불러오지 못했어요.'));
+  },{once:true});
+ });
+}
+async function start(){
+ if(starting)return;
+ starting=true;restart.disabled=true;updateSelectors();
+ statusLine.textContent='시연을 준비하고 있어요.';
+ try{
+  await Promise.all(phones.map(phone=>frameReady(phone.frame)));
+  const owner=await startAccount('owner');
+  const walkers=await Promise.all(['walker','walker2'].map(role=>startAccount(role,owner.ticket)));
+  accounts=[owner,...walkers];
+  activeWalk=null;
+  connect(phones[0],walkerFirst?walkers[0]:owner);
+  connect(phones[1],walkerFirst?owner:walkers[0]);
+  statusLine.textContent='각 폰의 계정을 선택하거나, 열려 있는 두 화면에서 바로 진행하세요.';
+ }catch{
+  statusLine.textContent='시연을 시작할 수 없어요. 새 시연 버튼으로 다시 시도해주세요.';
+ }finally{
+  starting=false;restart.disabled=false;updateSelectors();
+ }
+}
+for(const phone of phones){
+ phone.select.addEventListener('change',()=>{
+  const account=accounts.find(item=>item.role===phone.select.value);
+  if(account)connect(phone,account,activeWalk);
+ });
+}
+window.demoDesk={
+ open(source,walk){
+  activeWalk=walk;
+  const other=phones.find(phone=>phone.frame.contentWindow!==source);
+  other?.frame.contentWindow.demoPhone.openWalk(walk);
+ },
+ changed(source){
+  const other=phones.find(phone=>phone.frame.contentWindow!==source);
+  other?.frame.contentWindow.demoPhone.refresh();
+ },
+ selected(source,uid,walk){
+  const other=phones.find(phone=>phone.frame.contentWindow!==source);
+  const account=accounts.find(item=>item.id===uid);
+  activeWalk=walk;
+  if(other&&account)connect(other,account,walk);
+ },
+ focus(source,uid,walk){
+  const other=phones.find(phone=>phone.frame.contentWindow!==source);
+  const account=accounts.find(item=>item.id===uid);
+  if(!other||!account)return;
+  connect(other,account,walk);
+  other.panel.focus();
+ }
+};
+restart.addEventListener('click',()=>{if(!accounts.length||confirm('새 샘플 일정으로 시연을 다시 시작할까요?'))start();});
+start();
+</script>
+</html>

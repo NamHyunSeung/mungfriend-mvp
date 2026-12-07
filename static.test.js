@@ -11,7 +11,7 @@ test('static: UI는 HTML 문자열 주입 안 씀', () => {
 });
 
 test('static: 시연·기존 화면의 JavaScript가 구문 오류 없이 로드됨',()=>{
-  for(const file of ['./index.html','./classic.html']) new Script(read(file).match(/<script>([\s\S]*)<\/script>/)[1]);
+  for(const file of ['./index.html','./classic.html','./demo.html']) new Script(read(file).match(/<script>([\s\S]*)<\/script>/)[1]);
 });
 
 test('static: npm 의존성 0', () => {
